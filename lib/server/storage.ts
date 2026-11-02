@@ -7,6 +7,7 @@ import {
   INITIAL_COMPANIES,
   INITIAL_STUDIO_PROFILE,
 } from '@/lib/demo/sample-data';
+
 export interface ServerUserAccount {
   id: string;
   email: string;
@@ -28,26 +29,61 @@ export interface SystemErrorLog {
   source?: string;
 }
 
-const DEFAULT_DEMO_USER: ServerUserAccount = {
-  id: 'demo-designer',
-  email: 'designer@sianpick.com',
-  name: '대표 디자이너',
-  studioName: '스튜디오 아틀리에',
-  role: 'designer',
-  status: 'active',
-  createdAt: '2026-01-01T00:00:00.000Z',
-  passwordHash: '1234',
-};
+const DEFAULT_USERS: ServerUserAccount[] = [
+  {
+    id: 'master-admin',
+    email: 'admin@sianpick.com',
+    name: '플랫폼 총괄 관리자',
+    studioName: '시안픽 플랫폼 본사',
+    role: 'admin',
+    status: 'active',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    passwordHash: 'admin1234',
+  },
+  {
+    id: 'knitfilm-designer',
+    email: 'knitfilm@studio.com',
+    name: 'knitfilm 대표',
+    studioName: 'knitfilm 스튜디오',
+    role: 'designer',
+    status: 'active',
+    createdAt: '2026-10-25T00:00:00.000Z',
+    passwordHash: '1234',
+  },
+  {
+    id: 'demo-designer',
+    email: 'designer@sianpick.com',
+    name: '대표 디자이너',
+    studioName: '스튜디오 아틀리에',
+    role: 'designer',
+    status: 'active',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    passwordHash: '1234',
+  },
+];
 
-const DATA_DIR = path.join(process.cwd(), 'data');
-const PROJECTS_DIR = path.join(DATA_DIR, 'projects');
-const USERS_FILE = path.join(DATA_DIR, 'users.json');
-const COMPANIES_FILE = path.join(DATA_DIR, 'companies.json');
-const STUDIO_FILE = path.join(DATA_DIR, 'studio.json');
-const ERROR_LOGS_FILE = path.join(DATA_DIR, 'error-logs.json');
+// Vercel Serverless environment detection (root filesystem /var/task is read-only)
+const IS_SERVERLESS =
+  process.env.VERCEL === '1' ||
+  Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME) ||
+  process.cwd().startsWith('/var/task');
 
-// In-memory cache for ultra-fast response
+// Static bundled data directory (read-only on Vercel)
+const STATIC_DATA_DIR = path.join(process.cwd(), 'data');
+const STATIC_PROJECTS_DIR = path.join(STATIC_DATA_DIR, 'projects');
+
+// Writable data directory (/tmp/sianpick_data on Vercel, ./data in local development)
+const WRITABLE_DATA_DIR = IS_SERVERLESS
+  ? path.join('/tmp', 'sianpick_data')
+  : path.join(process.cwd(), 'data');
+const WRITABLE_PROJECTS_DIR = path.join(WRITABLE_DATA_DIR, 'projects');
+
+// In-memory caches for fast responses and zero-crash fallback
 let isInitialized = false;
+let usersMemoryCache: ServerUserAccount[] | null = null;
+let companiesMemoryCache: Company[] | null = null;
+let studioMemoryCache: StudioProfile | null = null;
+let logsMemoryCache: SystemErrorLog[] | null = null;
 const projectsMemoryCache = new Map<string, Project>();
 
 async function ensureDir(dirPath: string): Promise<void> {
@@ -56,62 +92,52 @@ async function ensureDir(dirPath: string): Promise<void> {
   } catch {}
 }
 
-async function atomicWriteJson(filePath: string, data: any): Promise<void> {
-  await ensureDir(path.dirname(filePath));
-  const tempPath = `${filePath}.tmp.${Date.now()}.${Math.random().toString(36).substring(2, 6)}`;
-  const content = JSON.stringify(data, null, 2);
-  await fs.writeFile(tempPath, content, 'utf-8');
-  await fs.rename(tempPath, filePath);
+async function atomicWriteJson(relativePath: string, data: any): Promise<void> {
+  try {
+    const filePath = path.join(WRITABLE_DATA_DIR, relativePath);
+    await ensureDir(path.dirname(filePath));
+    const tempPath = `${filePath}.tmp.${Date.now()}.${Math.random().toString(36).substring(2, 6)}`;
+    const content = JSON.stringify(data, null, 2);
+    await fs.writeFile(tempPath, content, 'utf-8');
+    await fs.rename(tempPath, filePath);
+  } catch (err) {
+    console.warn(`[Storage] atomicWriteJson failed for ${relativePath}:`, err);
+  }
+}
+
+async function readJsonFile<T>(relativePath: string, fallback: T): Promise<T> {
+  // 1. Try writable dir (/tmp/sianpick_data)
+  try {
+    const writablePath = path.join(WRITABLE_DATA_DIR, relativePath);
+    const raw = await fs.readFile(writablePath, 'utf-8');
+    const parsed = JSON.parse(raw);
+    if (parsed !== undefined && parsed !== null) return parsed as T;
+  } catch {}
+
+  // 2. Try static dir (/var/task/data or ./data)
+  try {
+    const staticPath = path.join(STATIC_DATA_DIR, relativePath);
+    const raw = await fs.readFile(staticPath, 'utf-8');
+    const parsed = JSON.parse(raw);
+    if (parsed !== undefined && parsed !== null) return parsed as T;
+  } catch {}
+
+  return fallback;
 }
 
 export async function initServerStorage(): Promise<void> {
   if (isInitialized) return;
 
-  await ensureDir(DATA_DIR);
-  await ensureDir(PROJECTS_DIR);
+  await ensureDir(WRITABLE_DATA_DIR);
+  await ensureDir(WRITABLE_PROJECTS_DIR);
 
-  // Initialize users if not exists
+  // Warm up projects cache from static projects directory
   try {
-    const raw = await fs.readFile(USERS_FILE, 'utf-8');
-    const existing = JSON.parse(raw);
-    if (!Array.isArray(existing) || existing.length === 0 || !existing[0]?.email) {
-      await atomicWriteJson(USERS_FILE, [DEFAULT_DEMO_USER]);
-    }
-  } catch {
-    await atomicWriteJson(USERS_FILE, [DEFAULT_DEMO_USER]);
-  }
-
-  // Initialize companies if not exists
-  try {
-    await fs.access(COMPANIES_FILE);
-  } catch {
-    await atomicWriteJson(COMPANIES_FILE, INITIAL_COMPANIES);
-  }
-
-  // Initialize studio profile if not exists
-  try {
-    await fs.access(STUDIO_FILE);
-  } catch {
-    await atomicWriteJson(STUDIO_FILE, INITIAL_STUDIO_PROFILE);
-  }
-
-  // Initialize sample projects if projects directory is empty
-  try {
-    const files = await fs.readdir(PROJECTS_DIR);
-    const jsonFiles = files.filter((f) => f.endsWith('.json') && !f.includes('.tmp.'));
-    if (jsonFiles.length === 0) {
-      await atomicWriteJson(path.join(PROJECTS_DIR, `${INITIAL_DEMO_PROJECT.id}.json`), INITIAL_DEMO_PROJECT);
-      await atomicWriteJson(path.join(PROJECTS_DIR, `${INITIAL_TATTOO_PROJECT.id}.json`), INITIAL_TATTOO_PROJECT);
-    }
-  } catch {}
-
-  // Warm up memory cache from disk
-  try {
-    const files = await fs.readdir(PROJECTS_DIR);
-    for (const file of files) {
+    const staticFiles = await fs.readdir(STATIC_PROJECTS_DIR);
+    for (const file of staticFiles) {
       if (file.endsWith('.json') && !file.includes('.tmp.')) {
         try {
-          const raw = await fs.readFile(path.join(PROJECTS_DIR, file), 'utf-8');
+          const raw = await fs.readFile(path.join(STATIC_PROJECTS_DIR, file), 'utf-8');
           const p = JSON.parse(raw) as Project;
           if (p && p.id) {
             projectsMemoryCache.set(p.id, p);
@@ -120,104 +146,120 @@ export async function initServerStorage(): Promise<void> {
       }
     }
   } catch {}
+
+  // Warm up projects cache from writable projects directory (overrides static)
+  if (WRITABLE_PROJECTS_DIR !== STATIC_PROJECTS_DIR) {
+    try {
+      const writableFiles = await fs.readdir(WRITABLE_PROJECTS_DIR);
+      for (const file of writableFiles) {
+        if (file.endsWith('.json') && !file.includes('.tmp.')) {
+          try {
+            const raw = await fs.readFile(path.join(WRITABLE_PROJECTS_DIR, file), 'utf-8');
+            const p = JSON.parse(raw) as Project;
+            if (p && p.id) {
+              projectsMemoryCache.set(p.id, p);
+            }
+          } catch {}
+        }
+      }
+    } catch {}
+  }
 
   isInitialized = true;
 }
 
 // User Accounts
 export async function getServerUsers(): Promise<ServerUserAccount[]> {
-  await initServerStorage();
-  try {
-    const raw = await fs.readFile(USERS_FILE, 'utf-8');
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0 && parsed[0]?.email) {
-      return parsed;
-    }
-    await atomicWriteJson(USERS_FILE, [DEFAULT_DEMO_USER]);
-    return [DEFAULT_DEMO_USER];
-  } catch {
-    return [DEFAULT_DEMO_USER];
+  if (usersMemoryCache && usersMemoryCache.length > 0) {
+    return usersMemoryCache;
   }
+  await initServerStorage();
+
+  const users = await readJsonFile<ServerUserAccount[]>('users.json', DEFAULT_USERS);
+  if (Array.isArray(users) && users.length > 0 && users[0]?.email) {
+    usersMemoryCache = users;
+    return users;
+  }
+
+  usersMemoryCache = DEFAULT_USERS;
+  return DEFAULT_USERS;
 }
 
 export async function saveServerUsers(users: ServerUserAccount[]): Promise<void> {
+  usersMemoryCache = users;
   await initServerStorage();
-  await atomicWriteJson(USERS_FILE, users);
+  await atomicWriteJson('users.json', users);
 }
 
 // Companies
 export async function getServerCompanies(): Promise<Company[]> {
-  await initServerStorage();
-  try {
-    const raw = await fs.readFile(COMPANIES_FILE, 'utf-8');
-    return JSON.parse(raw);
-  } catch {
-    return INITIAL_COMPANIES;
+  if (companiesMemoryCache && companiesMemoryCache.length > 0) {
+    return companiesMemoryCache;
   }
+  await initServerStorage();
+
+  const companies = await readJsonFile<Company[]>('companies.json', INITIAL_COMPANIES);
+  if (Array.isArray(companies) && companies.length > 0) {
+    companiesMemoryCache = companies;
+    return companies;
+  }
+
+  companiesMemoryCache = INITIAL_COMPANIES;
+  return INITIAL_COMPANIES;
 }
 
 export async function saveServerCompanies(companies: Company[]): Promise<void> {
+  companiesMemoryCache = companies;
   await initServerStorage();
-  await atomicWriteJson(COMPANIES_FILE, companies);
+  await atomicWriteJson('companies.json', companies);
 }
 
 // Studio Profile
 export async function getServerStudioProfile(): Promise<StudioProfile> {
-  await initServerStorage();
-  try {
-    const raw = await fs.readFile(STUDIO_FILE, 'utf-8');
-    return JSON.parse(raw);
-  } catch {
-    return INITIAL_STUDIO_PROFILE;
+  if (studioMemoryCache) {
+    return studioMemoryCache;
   }
+  await initServerStorage();
+
+  const profile = await readJsonFile<StudioProfile>('studio.json', INITIAL_STUDIO_PROFILE);
+  if (profile && profile.studioName) {
+    studioMemoryCache = profile;
+    return profile;
+  }
+
+  studioMemoryCache = INITIAL_STUDIO_PROFILE;
+  return INITIAL_STUDIO_PROFILE;
 }
 
 export async function saveServerStudioProfile(profile: StudioProfile): Promise<void> {
+  studioMemoryCache = profile;
   await initServerStorage();
-  await atomicWriteJson(STUDIO_FILE, profile);
+  await atomicWriteJson('studio.json', profile);
 }
 
 // Projects
 export async function getServerProjects(): Promise<Project[]> {
   await initServerStorage();
+
   if (projectsMemoryCache.size > 0) {
     return Array.from(projectsMemoryCache.values()).sort(
       (a, b) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime()
     );
   }
 
-  try {
-    const files = await fs.readdir(PROJECTS_DIR);
-    const projects: Project[] = [];
-    for (const file of files) {
-      if (file.endsWith('.json') && !file.includes('.tmp.')) {
-        try {
-          const raw = await fs.readFile(path.join(PROJECTS_DIR, file), 'utf-8');
-          const p = JSON.parse(raw) as Project;
-          if (p && p.id) {
-            projects.push(p);
-            projectsMemoryCache.set(p.id, p);
-          }
-        } catch {}
-      }
-    }
-    return projects.sort(
-      (a, b) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime()
-    );
-  } catch {
-    return [INITIAL_DEMO_PROJECT, INITIAL_TATTOO_PROJECT];
-  }
+  return [INITIAL_DEMO_PROJECT, INITIAL_TATTOO_PROJECT];
 }
 
 export async function getServerProjectById(id: string): Promise<Project | null> {
   await initServerStorage();
+
   if (projectsMemoryCache.has(id)) {
     return projectsMemoryCache.get(id)!;
   }
 
-  const filePath = path.join(PROJECTS_DIR, `${id}.json`);
+  // Check writable projects dir
   try {
-    const raw = await fs.readFile(filePath, 'utf-8');
+    const raw = await fs.readFile(path.join(WRITABLE_PROJECTS_DIR, `${id}.json`), 'utf-8');
     const p = JSON.parse(raw) as Project;
     if (p && p.id) {
       projectsMemoryCache.set(p.id, p);
@@ -225,7 +267,16 @@ export async function getServerProjectById(id: string): Promise<Project | null> 
     }
   } catch {}
 
-  // Fallback search across all projects if ID differs from file name
+  // Check static projects dir
+  try {
+    const raw = await fs.readFile(path.join(STATIC_PROJECTS_DIR, `${id}.json`), 'utf-8');
+    const p = JSON.parse(raw) as Project;
+    if (p && p.id) {
+      projectsMemoryCache.set(p.id, p);
+      return p;
+    }
+  } catch {}
+
   const all = await getServerProjects();
   return all.find((p) => p.id === id) || null;
 }
@@ -233,16 +284,14 @@ export async function getServerProjectById(id: string): Promise<Project | null> 
 export async function getServerProjectByShareToken(token: string): Promise<Project | null> {
   await initServerStorage();
 
-  // Check in-memory projects first
   for (const p of Array.from(projectsMemoryCache.values())) {
     if (p.shareToken === token) {
       return p;
     }
   }
 
-  // Reload all projects
   const all = await getServerProjects();
-  let found = all.find((p) => p.shareToken === token);
+  const found = all.find((p) => p.shareToken === token);
   if (found) return found;
 
   // Fallbacks for sample tokens
@@ -258,39 +307,39 @@ export async function getServerProjectByShareToken(token: string): Promise<Proje
 
 export async function saveServerProject(project: Project): Promise<Project> {
   await initServerStorage();
+
   const updatedProject = {
     ...project,
     updatedAt: new Date().toISOString(),
   };
-  const filePath = path.join(PROJECTS_DIR, `${project.id}.json`);
-  await atomicWriteJson(filePath, updatedProject);
+
   projectsMemoryCache.set(project.id, updatedProject);
+  await atomicWriteJson(path.join('projects', `${project.id}.json`), updatedProject);
+
   return updatedProject;
 }
 
 export async function deleteServerProject(id: string): Promise<void> {
   await initServerStorage();
   projectsMemoryCache.delete(id);
-  const filePath = path.join(PROJECTS_DIR, `${id}.json`);
   try {
-    await fs.unlink(filePath);
+    await fs.unlink(path.join(WRITABLE_PROJECTS_DIR, `${id}.json`));
   } catch {}
 }
 
 // System Error & Activity Logs for Platform Admin
 export async function getServerErrorLogs(): Promise<SystemErrorLog[]> {
-  await initServerStorage();
-  try {
-    const raw = await fs.readFile(ERROR_LOGS_FILE, 'utf-8');
-    const logs = JSON.parse(raw);
-    return Array.isArray(logs) ? logs : [];
-  } catch {
-    return [];
+  if (logsMemoryCache) {
+    return logsMemoryCache;
   }
+  await initServerStorage();
+
+  const logs = await readJsonFile<SystemErrorLog[]>('error-logs.json', []);
+  logsMemoryCache = Array.isArray(logs) ? logs : [];
+  return logsMemoryCache;
 }
 
 export async function logServerError(log: Omit<SystemErrorLog, 'id' | 'timestamp'>): Promise<void> {
-  await initServerStorage();
   try {
     const current = await getServerErrorLogs();
     const newEntry: SystemErrorLog = {
@@ -300,6 +349,7 @@ export async function logServerError(log: Omit<SystemErrorLog, 'id' | 'timestamp
     };
     current.unshift(newEntry);
     if (current.length > 200) current.length = 200;
-    await atomicWriteJson(ERROR_LOGS_FILE, current);
+    logsMemoryCache = current;
+    await atomicWriteJson('error-logs.json', current);
   } catch {}
 }
