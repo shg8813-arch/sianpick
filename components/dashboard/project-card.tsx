@@ -85,11 +85,11 @@ export function ProjectCard({ project, onDelete }: ProjectCardProps) {
           </div>
         </div>
 
-        {/* Feedback Token meter */}
+        {/* Feedback allowed meter */}
         <div className="mt-3 bg-zinc-50/80 p-2.5 flex items-center justify-between text-xs">
-          <span className="text-zinc-500 font-medium">피드백 토큰</span>
+          <span className="text-zinc-500 font-medium">피드백 작성 가능</span>
           <span className="font-semibold text-zinc-800 font-mono">
-            잔여 {Math.max(0, (project.feedbackTokensTotal ?? 20) - (project.feedbackTokensUsed ?? 0))} / {project.feedbackTokensTotal ?? 20}개
+            잔여 {Math.max(0, (project.feedbackTokensTotal ?? 5) - (project.feedbackTokensUsed ?? 0))} / {project.feedbackTokensTotal ?? 5}개
           </span>
         </div>
       </div>

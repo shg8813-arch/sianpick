@@ -27,7 +27,8 @@ function NewProjectForm() {
   const [clientEmail, setClientEmail] = useState('');
   const [description, setDescription] = useState('');
   const [dueDate, setDueDate] = useState('');
-  const [maxRevisionCount, setMaxRevisionCount] = useState(20);
+  const [feedbackLimit, setFeedbackLimit] = useState(5);
+  const [maxRevisionCount, setMaxRevisionCount] = useState(3);
   const [maxSelectionCount, setMaxSelectionCount] = useState(3);
   const [watermarkEnabled, setWatermarkEnabled] = useState(false);
   const [downloadEnabled, setDownloadEnabled] = useState(true);
@@ -103,6 +104,7 @@ function NewProjectForm() {
         clientEmail: clientEmail.trim() || undefined,
         description: description.trim() || undefined,
         dueDate: dueDate || undefined,
+        feedbackTokensTotal: Number(feedbackLimit) || 5,
         maxRevisionCount: Number(maxRevisionCount) || 3,
         maxSelectionCount: Number(maxSelectionCount) || 1,
         watermarkEnabled,
@@ -263,19 +265,19 @@ function NewProjectForm() {
 
               <div>
                 <label className="block text-xs font-bold text-zinc-700 mb-1">
-                  부여할 피드백 토큰 수 (개)
+                  피드백 작성 가능 횟수 (기본 5개)
                 </label>
                 <input
                   type="number"
                   min={1}
                   max={100}
-                  value={maxRevisionCount}
-                  onChange={(e) => setMaxRevisionCount(Number(e.target.value))}
+                  value={feedbackLimit}
+                  onChange={(e) => setFeedbackLimit(Number(e.target.value))}
                   className="w-full px-3.5 py-2 rounded-xl border border-zinc-200 text-xs sm:text-sm focus:outline-none focus:border-blue-500 font-mono"
-                  placeholder="20"
+                  placeholder="5"
                 />
                 <span className="text-[11px] text-zinc-400 mt-1 block">
-                  고객이 피드백 1회 작성 시 토큰 1개씩 차감 (기본 20개)
+                  고객이 피드백 작성 시 순차 기록 (기본 5개)
                 </span>
               </div>
             </div>

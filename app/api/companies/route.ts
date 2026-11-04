@@ -17,6 +17,12 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
 
+    if (body.action === 'save_all') {
+      const companies: Company[] = Array.isArray(body.companies) ? body.companies : [];
+      await saveServerCompanies(companies);
+      return NextResponse.json({ success: true, companies });
+    }
+
     if (body.action === 'sync') {
       const localCompanies: Company[] = body.companies || [];
       const current = await getServerCompanies();
@@ -61,7 +67,7 @@ export async function DELETE(req: NextRequest) {
     const filtered = current.filter((c) => c.id !== id);
     await saveServerCompanies(filtered);
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, companies: filtered });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }

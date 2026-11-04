@@ -527,7 +527,7 @@ export const INITIAL_ESTIMATE: ProjectEstimate = {
   vatRate: 10,
   vatAmount: 285000,
   totalAmount: 3135000,
-  termsAndNotes: '1. 본 견적서는 발행일로부터 30일간 유효합니다.\n2. 계약금 50% 선금 입금 확인 후 프로젝트가 공식 착수됩니다.\n3. 피드백 토큰 20개가 기본 부여되며, 작업창 피드백을 통해 1회 작성 시 1개씩 순차 차감됩니다.\n4. 최종 시안 확정 승인 후 잔금 50% 완납 시 모든 인쇄 및 디지털 원본 파일(AI, PDF, SVG)이 인계됩니다.',
+  termsAndNotes: '1. 본 견적서는 발행일로부터 30일간 유효합니다.\n2. 계약금 50% 선금 입금 확인 후 프로젝트가 공식 착수됩니다.\n3. 피드백 작성 5회가 기본 제공되며, 작업창 피드백을 통해 1회 작성 시 순차 기록됩니다.\n4. 최종 시안 확정 승인 후 잔금 50% 완납 시 모든 인쇄 및 디지털 원본 파일(AI, PDF, SVG)이 인계됩니다.',
   createdAt: '2026-10-18T08:00:00Z',
   updatedAt: '2026-10-18T08:00:00Z',
 };
@@ -544,9 +544,9 @@ export const INITIAL_DEMO_PROJECT: Project = {
   description: '친환경 라이프스타일 브랜드 어반 포레스트(Urban Forest)의 미니멀하고 감각적인 브랜드 포지셔닝을 위한 로고, 친환경 패키지, 쇼룸 메뉴판 통합 비주얼 시안 프로젝트입니다.',
   status: 'revising',
   dueDate: '2026-11-20',
-  maxRevisionCount: 9, // 디자인항목당 3회 기본적용 (3 * 3 = 9회)
+  maxRevisionCount: 3,
   usedRevisionCount: 1,
-  feedbackTokensTotal: 15, // 디자인항목당 5개 기본적용 (3 * 5 = 15개)
+  feedbackTokensTotal: 5,
   feedbackTokensUsed: 1,
   maxSelectionCount: 3,
   shareToken: 'urbanforest-sample-2026',
@@ -1022,9 +1022,9 @@ export const INITIAL_TATTOO_PROJECT: Project = {
   description: '1:1 맞춤 커스텀 오더로 제작된 블랙워크 & 파인라인 플래시 도안, 신체 부위별 가상 착색 목업, 그리고 애프터케어 가이드 통합 시안 프로젝트입니다.',
   status: 'revising',
   dueDate: '2026-11-15',
-  maxRevisionCount: 9,
+  maxRevisionCount: 3,
   usedRevisionCount: 1,
-  feedbackTokensTotal: 15,
+  feedbackTokensTotal: 5,
   feedbackTokensUsed: 2,
   maxSelectionCount: 3,
   shareToken: 'tattoo-noir-sample',

@@ -12,7 +12,6 @@ import {
   ArrowRight,
   Building2,
   CheckCircle2,
-  Coins,
   FileText,
   Sliders,
   Eye,
@@ -41,8 +40,8 @@ export default function HomePage() {
       a: '전혀 필요하지 않습니다. 디자이너가 프로젝트를 생성하면 전용 보안 공유 링크(URL)가 발급되며, 고객은 별도의 로그인이나 앱 설치 없이 링크를 통해 즉시 시안을 확인하고 대표 시안 선택 및 피드백 작성을 진행할 수 있습니다.',
     },
     {
-      q: '피드백 잔여 토큰 시스템은 어떻게 동작하나요?',
-      a: '끝없는 무제한 수정 요청으로 인한 디자이너의 피로도를 방지하기 위한 스마트 관리 시스템입니다. 디자인 항목당 기본 5개의 토큰(디자이너가 자유롭게 조절 가능)이 부여되며, 고객이 코멘트를 등록할 때마다 1개씩 차감되어 계획적이고 신중한 피드백을 유도합니다.',
+      q: '피드백 작성 횟수 제한 관리는 어떻게 동작하나요?',
+      a: '끝없는 무제한 수정 요청으로 인한 디자이너의 피로도를 방지하기 위한 스마트 관리 시스템입니다. 프로젝트별 기본 5회의 피드백 작성 한도(디자이너가 관리자에서 자유롭게 추가 가능)가 부여되며, 5개 작성 완료 시 피드백 작성 불가 안내가 노출되어 계획적이고 신중한 피드백을 유도합니다.',
     },
     {
       q: '내 디자인 스튜디오의 로고와 브랜딩을 적용할 수 있나요?',
@@ -83,7 +82,7 @@ export default function HomePage() {
         <p className="mt-8 text-base sm:text-xl text-zinc-600 max-w-3xl mx-auto leading-relaxed font-normal">
           카카오톡과 이메일로 흩어지던 시안 파일과 피드백을 한곳에 정돈하세요.
           <br className="hidden sm:inline" />
-          항목별 3개 시안 나란히 비교, 작업창 방식의 실시간 피드백 기록, 계획적인 수정 토큰 관리,
+          항목별 3개 시안 나란히 비교, 작업창 방식의 실시간 피드백 기록, 계획적인 피드백 작성 횟수 관리,
           견적서 연동 및 공식 승인서까지 원스톱으로 지원합니다.
         </p>
 
@@ -149,7 +148,7 @@ export default function HomePage() {
           </div>
           <div className="p-3.5 bg-white border border-zinc-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
             <span className="text-[10px] font-mono uppercase text-zinc-400 font-bold block">03 CONTROL</span>
-            <span className="text-xs font-bold text-zinc-800 mt-1 block">계획적 수정 토큰 관리</span>
+            <span className="text-xs font-bold text-zinc-800 mt-1 block">피드백 작성 횟수 관리</span>
           </div>
           <div className="p-3.5 bg-white border border-zinc-100 shadow-[0_2px_10px_rgba(0,0,0,0.02)]">
             <span className="text-[10px] font-mono uppercase text-zinc-400 font-bold block">04 BRANDING</span>
@@ -225,7 +224,7 @@ export default function HomePage() {
                 </li>
                 <li className="flex items-start gap-2.5">
                   <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                  <span>사전 합의된 피드백 잔여 토큰 차감 방식으로 계획적이고 정돈된 피드백 수렴</span>
+                  <span>사전 설정된 피드백 작성 횟수 제한(기본 5개)으로 계획적이고 정돈된 피드백 수렴</span>
                 </li>
                 <li className="flex items-start gap-2.5">
                   <Check className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
@@ -340,11 +339,11 @@ export default function HomePage() {
             {/* Feature 3 */}
             <div className="p-7 bg-[#FBFBFA] border border-zinc-200/80 space-y-4 hover:border-zinc-400 transition-colors">
               <div className="w-10 h-10 bg-zinc-900 text-white flex items-center justify-center shadow-sm">
-                <Coins className="w-5 h-5 text-white" />
+                <ShieldCheck className="w-5 h-5 text-white" />
               </div>
-              <h3 className="text-base font-bold text-zinc-900">피드백 잔여 토큰 스마트 제어</h3>
+              <h3 className="text-base font-bold text-zinc-900">피드백 작성 횟수 스마트 제어</h3>
               <p className="text-xs text-zinc-600 leading-relaxed">
-                프로젝트 항목당 부여된 피드백 토큰을 실시간으로 차감하여, 고객이 수정 요구사항을 한 번에 정돈해 제출하도록 유도합니다.
+                기본 5회의 피드백 작성 가능 횟수를 관리하여, 고객이 수정 요구사항을 한 번에 정돈해 제출하도록 유도하고 5회 소진 시 작성 불가 안내를 제공합니다.
               </p>
             </div>
 

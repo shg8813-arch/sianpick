@@ -17,7 +17,7 @@ import {
   Trophy,
   Lock,
   FileText,
-  Coins,
+  MessageSquare,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -121,7 +121,7 @@ export default function ClientSharePage() {
   const comments = project.comments || [];
   const selections = project.selections || [];
   const statusInfo = getProjectStatusLabel(project.status);
-  const defaultTokens = (designItems.length || 1) * 5;
+  const defaultTokens = 5;
   const tokensTotal = project.feedbackTokensTotal ?? defaultTokens;
   const tokensUsed = project.feedbackTokensUsed ?? (comments.filter((c) => c.authorType === 'client').length || 0);
   const remainingTokens = Math.max(0, tokensTotal - tokensUsed);
@@ -176,10 +176,10 @@ export default function ClientSharePage() {
 
       if (res.refundedTokens > 0) {
         toast.success(
-          `시안 선택이 취소되었습니다. 미확인 피드백 ${res.refundedTokens}건이 취소되고 피드백 토큰 ${res.refundedTokens}개가 자동 복구되었습니다.`
+          `시안 선택이 취소되었습니다. 미확인 피드백 ${res.refundedTokens}건이 취소되고 피드백 작성 가능 횟수 ${res.refundedTokens}회가 자동 복구되었습니다.`
         );
       } else if (res.hasAdminChecked) {
-        toast.info('시안 선택이 취소되었습니다. (확인 완료된 피드백이 있어 토큰은 유지됩니다.)');
+        toast.info('시안 선택이 취소되었습니다. (확인 완료된 피드백이 있어 작성 횟수는 유지됩니다.)');
       } else {
         toast.success('시안 선택이 취소되었습니다. 전체 시안 목록으로 원상복구되었습니다.');
       }
@@ -288,14 +288,14 @@ export default function ClientSharePage() {
               )}
             </div>
 
-            {/* 피드백 토큰 잔여표시는 최종후보 상단에 알맞게 배치 */}
+            {/* 피드백 작성 가능 횟수 잔여표시는 최종후보 상단에 알맞게 배치 */}
             <div className="flex-shrink-0 flex flex-col items-stretch sm:items-end gap-2.5 w-full sm:w-auto">
-              {/* Token Counter positioned directly above Final Candidate button */}
+              {/* Feedback Counter positioned directly above Final Candidate button */}
               <div className="bg-zinc-50/90 border border-zinc-200/80 px-4 py-2 flex items-center justify-between sm:justify-end gap-4 shadow-sm">
                 <div className="flex items-center gap-1.5 text-zinc-500">
-                  <Coins className="w-3.5 h-3.5 text-zinc-800" />
-                  <span className="text-[11px] font-semibold text-zinc-600 uppercase tracking-wider">
-                    피드백 잔여 토큰
+                  <MessageSquare className="w-3.5 h-3.5 text-zinc-800" />
+                  <span className="text-[11px] font-semibold text-zinc-600 tracking-wider">
+                    피드백 작성 가능
                   </span>
                 </div>
                 <div className="flex items-baseline gap-1 font-mono">
@@ -403,7 +403,7 @@ export default function ClientSharePage() {
               </p>
             </div>
 
-            {/* 최하단 견적서 확인 및 잔여토큰 버튼 삭제, 선택시안 버튼만 유지 */}
+            {/* 최하단 견적서 확인 버튼 삭제, 선택시안 버튼만 유지 */}
             <div className="flex items-center justify-center sm:justify-end w-full md:w-auto">
               <Link
                 href={`/share/${shareToken}/summary`}
@@ -420,8 +420,8 @@ export default function ClientSharePage() {
       {/* Floating Sticky Bottom Bar for Mobile */}
       <div className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-zinc-200/80 p-3.5 sm:hidden flex items-center justify-between gap-3 shadow-[0_-4px_16px_rgba(0,0,0,0.04)]">
         <div className="flex flex-col">
-          <span className="text-[10px] text-zinc-400 font-mono">
-            잔여 토큰 <strong>{remainingTokens}개</strong>
+          <span className="text-[10px] text-zinc-500 font-mono">
+            피드백 작성 가능: <strong>{remainingTokens}개 남음</strong>
           </span>
           <span className="text-xs font-bold text-zinc-900">
             {selectedItemsCount > 0 ? `${selectedItemsCount}개 시안 선택됨` : '시안 미선택'}
@@ -449,7 +449,7 @@ export default function ClientSharePage() {
         isClientView={true}
       />
 
-      {/* Confirmation Modal for Selection Cancellation with Token Recovery Logic */}
+      {/* Confirmation Modal for Selection Cancellation with Feedback Count Recovery Logic */}
       {cancelTarget && (
         <ConfirmationModal
           isOpen={Boolean(cancelTarget)}
@@ -457,23 +457,23 @@ export default function ClientSharePage() {
           onConfirm={handleConfirmCancelSelection}
           title={
             cancelTarget.hasAdminChecked
-              ? '시안 선택 취소 안내 (토큰 복구 불가)'
+              ? '시안 선택 취소 안내 (피드백 횟수 복구 불가)'
               : cancelTarget.uncheckedCount > 0
-              ? '시안 선택 취소 및 토큰 자동 복구'
+              ? '시안 선택 취소 및 피드백 작성 횟수 자동 복구'
               : '시안 선택 취소'
           }
           description={
             cancelTarget.hasAdminChecked
-              ? `[${cancelTarget.item.name}]에 등록된 피드백 중 디자이너(관리자)가 이미 확인 완료한 피드백이 있어 피드백 토큰은 복구되지 않습니다.\n\n정말 시안 선택을 취소하고 다시 전체 시안 목록으로 원상복구하시겠습니까?`
+              ? `[${cancelTarget.item.name}]에 등록된 피드백 중 디자이너(관리자)가 이미 확인 완료한 피드백이 있어 피드백 작성 횟수는 복구되지 않습니다.\n\n정말 시안 선택을 취소하고 다시 전체 시안 목록으로 원상복구하시겠습니까?`
               : cancelTarget.uncheckedCount > 0
-              ? `[${cancelTarget.item.name}]에 등록하신 피드백 ${cancelTarget.uncheckedCount}건은 아직 디자이너가 확인하지 않은 상태이므로 자동 취소되며, 사용된 피드백 토큰 ${cancelTarget.uncheckedCount}개가 즉시 자동 복구됩니다.\n\n정말 시안 선택을 취소하시겠습니까?`
+              ? `[${cancelTarget.item.name}]에 등록하신 피드백 ${cancelTarget.uncheckedCount}건은 아직 디자이너가 확인하지 않은 상태이므로 자동 취소되며, 사용된 피드백 작성 횟수 ${cancelTarget.uncheckedCount}회가 즉시 자동 복구됩니다.\n\n정말 시안 선택을 취소하시겠습니까?`
               : `[${cancelTarget.item.name}]의 시안 선택을 취소하고 전체 시안 목록으로 원상복구하시겠습니까?`
           }
           confirmText={
             cancelTarget.hasAdminChecked
               ? '선택 취소 진행'
               : cancelTarget.uncheckedCount > 0
-              ? `선택 취소 (${cancelTarget.uncheckedCount}개 토큰 복구)`
+              ? `선택 취소 (${cancelTarget.uncheckedCount}회 복구)`
               : '선택 취소'
           }
           cancelText="돌아가기"

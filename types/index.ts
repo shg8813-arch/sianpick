@@ -255,8 +255,8 @@ export interface Project {
   dueDate?: string;
   maxRevisionCount: number;
   usedRevisionCount: number;
-  feedbackTokensTotal?: number; // 피드백 토큰 총 수량 (기본 20개)
-  feedbackTokensUsed?: number; // 사용한 피드백 토큰 수
+  feedbackTokensTotal?: number; // 피드백 작성 허용 총 수량 (기본 5개)
+  feedbackTokensUsed?: number; // 작성 완료된 피드백 수
   maxSelectionCount: number;
   shareToken: string;
   sharePasswordHash?: string;

@@ -44,7 +44,6 @@ import {
   ToggleRight,
   GripVertical,
   FileText,
-  Coins,
   UploadCloud,
   Loader2,
   Images,
@@ -413,16 +412,16 @@ export default function ProjectDetailPage() {
     await loadProject();
   };
 
-  // Add Feedback Tokens
+  // Add Feedback Allowed Count
   const handleAddTokens = async (amount = 5) => {
     try {
       const repo = getProjectRepository();
       const newTotal = await repo.addFeedbackTokens(project.id, amount);
       setProject({ ...project, feedbackTokensTotal: newTotal });
-      toast.success(`피드백 토큰이 ${amount}개 추가되었습니다. (총 ${newTotal}개)`);
+      toast.success(`피드백 작성 가능 횟수가 ${amount}회 추가되었습니다. (총 ${newTotal}회)`);
       await loadProject();
     } catch {
-      toast.error('토큰 추가 중 오류가 발생했습니다.');
+      toast.error('피드백 작성 횟수 추가 중 오류가 발생했습니다.');
     }
   };
 
@@ -615,18 +614,18 @@ export default function ProjectDetailPage() {
 
             <div className="p-3 bg-zinc-50/80">
               <div className="flex items-center justify-between">
-                <span className="text-zinc-500">피드백 토큰 (항목당 5개)</span>
+                <span className="text-zinc-500">피드백 작성 가능 횟수 (기본 5개)</span>
                 <button
                   type="button"
                   onClick={() => handleAddTokens(5)}
                   className="text-[10px] px-1.5 py-0.5 bg-blue-100 hover:bg-blue-200 text-blue-800 font-bold rounded shadow-sm transition-colors"
-                  title="관리자 권한으로 피드백 토큰 5개 추가"
+                  title="관리자 권한으로 피드백 작성 가능 횟수 5개 추가"
                 >
                   +5개 추가
                 </button>
               </div>
               <p className="text-lg font-bold text-zinc-900 mt-0.5 font-mono">
-                잔여 {Math.max(0, (project.feedbackTokensTotal ?? (designItems.length * 5 || 15)) - (project.feedbackTokensUsed ?? 0))} / {project.feedbackTokensTotal ?? (designItems.length * 5 || 15)}개
+                잔여 {Math.max(0, (project.feedbackTokensTotal ?? 5) - (project.feedbackTokensUsed ?? 0))} / {project.feedbackTokensTotal ?? 5}개
               </p>
             </div>
 
@@ -914,11 +913,11 @@ export default function ProjectDetailPage() {
                 )}
               </div>
 
-              {/* Revision & Token limit booster */}
+              {/* Revision & Feedback limit booster */}
               <div className="bg-white rounded-2xl p-6 border border-zinc-200/90 shadow-sm space-y-3">
-                <h3 className="font-bold text-sm text-zinc-900">토큰 및 수정 횟수 관리</h3>
+                <h3 className="font-bold text-sm text-zinc-900">피드백 작성 횟수 및 수정 관리</h3>
                 <p className="text-xs text-zinc-500 leading-relaxed">
-                  디자인 항목별 기본 부여(항목당 5토큰, 3회 수정) 외에 추가 부여가 필요한 경우 사용합니다.
+                  프로젝트 기본 설정(기본 5개 피드백, 3회 수정) 외에 추가 허용이 필요한 경우 사용합니다.
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -926,7 +925,7 @@ export default function ProjectDetailPage() {
                     onClick={() => handleAddTokens(5)}
                     className="py-2.5 rounded-xl border border-zinc-200 hover:bg-zinc-50 text-xs font-bold text-blue-700 transition-colors"
                   >
-                    피드백 토큰 +5개
+                    피드백 작성 +5회
                   </button>
                   <button
                     type="button"

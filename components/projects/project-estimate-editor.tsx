@@ -195,7 +195,7 @@ export function ProjectEstimateEditor({
   const [vatRate, setVatRate] = useState<number>(initialEstimate?.vatRate ?? 10);
   const [termsAndNotes, setTermsAndNotes] = useState(
     initialEstimate?.termsAndNotes ||
-      '1. 본 견적서는 발행일로부터 30일간 유효합니다.\n2. 계약금 50% 입금 확인 후 프로젝트 작업이 공식 착수됩니다.\n3. 피드백 토큰 20개가 기본 제공되며, 피드백 1회 작성 시 1개씩 순차 차감됩니다.\n4. 최종 시안 확정 승인 및 잔금 입금 완료 시 원본 인쇄 데이터가 제공됩니다.'
+      '1. 본 견적서는 발행일로부터 30일간 유효합니다.\n2. 계약금 50% 입금 확인 후 프로젝트 작업이 공식 착수됩니다.\n3. 피드백 작성이 5회 기본 제공되며, 피드백 1회 작성 시 순차 기록됩니다.\n4. 최종 시안 확정 승인 및 잔금 입금 완료 시 원본 인쇄 데이터가 제공됩니다.'
   );
 
   // Line item handlers

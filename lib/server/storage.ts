@@ -193,13 +193,13 @@ export async function saveServerUsers(users: ServerUserAccount[]): Promise<void>
 
 // Companies
 export async function getServerCompanies(): Promise<Company[]> {
-  if (companiesMemoryCache && companiesMemoryCache.length > 0) {
+  if (companiesMemoryCache !== null) {
     return companiesMemoryCache;
   }
   await initServerStorage();
 
   const companies = await readJsonFile<Company[]>('companies.json', INITIAL_COMPANIES);
-  if (Array.isArray(companies) && companies.length > 0) {
+  if (Array.isArray(companies)) {
     companiesMemoryCache = companies;
     return companies;
   }

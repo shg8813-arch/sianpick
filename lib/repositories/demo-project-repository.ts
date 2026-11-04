@@ -150,10 +150,10 @@ export class DemoProjectRepository implements IProjectRepository {
           const itemCount = updated.designItems?.length || 1;
           if (p.id === 'demo-project-urbanforest' || p.id === 'demo-project-runofthemill' || p.title.includes('어반 포레스트') || p.title.includes('런오브더밀')) {
             updated.estimate = updated.estimate || INITIAL_ESTIMATE;
-            updated.feedbackTokensTotal = 15; // 3항목 * 5
+            updated.feedbackTokensTotal = 5;
             updated.maxRevisionCount = 9; // 3항목 * 3
           } else {
-            updated.feedbackTokensTotal = updated.feedbackTokensTotal ?? itemCount * 5;
+            updated.feedbackTokensTotal = updated.feedbackTokensTotal ?? 5;
             updated.maxRevisionCount = updated.maxRevisionCount ?? itemCount * 3;
           }
           updated.feedbackTokensUsed = updated.feedbackTokensUsed ?? (updated.comments?.filter((c) => c.authorType === 'client').length || 0);
@@ -220,8 +220,8 @@ export class DemoProjectRepository implements IProjectRepository {
           updated = { ...updated, estimate: INITIAL_ESTIMATE };
           modified = true;
         }
-        if (updated.feedbackTokensTotal === undefined || updated.feedbackTokensTotal === 20) {
-          updated = { ...updated, feedbackTokensTotal: itemCount * 5 };
+        if (updated.feedbackTokensTotal === undefined || updated.feedbackTokensTotal === 20 || updated.feedbackTokensTotal === 15) {
+          updated = { ...updated, feedbackTokensTotal: 5 };
           modified = true;
         }
         if (updated.maxRevisionCount === undefined || updated.maxRevisionCount === 3) {
@@ -331,35 +331,11 @@ export class DemoProjectRepository implements IProjectRepository {
     const currentKey = this.getCompaniesKey();
     try {
       const item = window.localStorage.getItem(currentKey);
-      if (!item) {
-        window.localStorage.setItem(currentKey, JSON.stringify(INITIAL_COMPANIES));
-        return INITIAL_COMPANIES;
+      if (item !== null) {
+        const parsed = JSON.parse(item);
+        if (Array.isArray(parsed)) return parsed;
       }
-      let list: Company[] = JSON.parse(item);
-      let compModified = false;
-      list = list.map((c) => {
-        if (c.id === 'company-runofthemill' || c.name.includes('런오브더밀')) {
-          compModified = true;
-          return INITIAL_COMPANIES[0];
-        }
-        return c;
-      });
-      if (currentKey === COMPANIES_KEY && !list.some((c) => c.id === 'company-urbanforest' || c.name.includes('어반 포레스트'))) {
-        const merged = [...INITIAL_COMPANIES, ...list.filter((c) => c.id !== 'company-lumiere' && c.id !== 'company-runofthemill')];
-        window.localStorage.setItem(currentKey, JSON.stringify(merged));
-        return merged;
-      }
-      if (currentKey === COMPANIES_KEY && !list.some((c) => c.id === 'company-tattoo-client')) {
-        const tattooComp = INITIAL_COMPANIES.find((c) => c.id === 'company-tattoo-client');
-        if (tattooComp) {
-          list.push(tattooComp);
-          compModified = true;
-        }
-      }
-      if (compModified) {
-        window.localStorage.setItem(currentKey, JSON.stringify(list));
-      }
-      return list;
+      return INITIAL_COMPANIES;
     } catch {
       return INITIAL_COMPANIES;
     }
@@ -372,7 +348,7 @@ export class DemoProjectRepository implements IProjectRepository {
       fetch('/api/companies', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'sync', companies }),
+        body: JSON.stringify({ action: 'save_all', companies }),
       }).catch(() => {});
     } catch (e) {
       console.error('Failed to save companies to localStorage', e);
@@ -394,24 +370,9 @@ export class DemoProjectRepository implements IProjectRepository {
         if (res.ok) {
           const data = await res.json();
           if (data.success && Array.isArray(data.companies)) {
-            const serverCompanies: Company[] = data.companies;
-            const localCompanies = this.getCompaniesStorage();
-            const compMap = new Map<string, Company>();
-            for (const sc of serverCompanies) compMap.set(sc.id, sc);
-            for (const lc of localCompanies) {
-              if (!compMap.has(lc.id)) {
-                compMap.set(lc.id, lc);
-                fetch('/api/companies', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify(lc),
-                }).catch(() => {});
-              }
-            }
-            const merged = Array.from(compMap.values());
             const currentKey = this.getCompaniesKey();
-            window.localStorage.setItem(currentKey, JSON.stringify(merged));
-            return merged;
+            window.localStorage.setItem(currentKey, JSON.stringify(data.companies));
+            return data.companies;
           }
         }
       } catch {}
@@ -463,12 +424,28 @@ export class DemoProjectRepository implements IProjectRepository {
   async deleteCompany(id: string): Promise<void> {
     if (typeof window !== 'undefined') {
       try {
-        fetch(`/api/companies?id=${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(() => {});
+        await fetch(`/api/companies?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
       } catch {}
     }
-    const companies = await this.getCompanies();
-    const filtered = companies.filter((c) => c.id !== id);
-    this.saveCompaniesStorage(filtered);
+    const currentKey = this.getCompaniesKey();
+    const companies = this.getCompaniesStorage().filter((c) => c.id !== id);
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(currentKey, JSON.stringify(companies));
+    }
+    this.saveCompaniesStorage(companies);
+
+    // Unlink any project referencing this deleted company
+    const projects = this.getStorage();
+    let projModified = false;
+    for (const p of projects) {
+      if (p.companyId === id) {
+        p.companyId = undefined;
+        projModified = true;
+      }
+    }
+    if (projModified) {
+      this.saveStorage(projects);
+    }
   }
 
   // Comprehensive Local recovery & sync
@@ -878,6 +855,7 @@ export class DemoProjectRepository implements IProjectRepository {
     dueDate?: string;
     maxRevisionCount: number;
     maxSelectionCount: number;
+    feedbackTokensTotal?: number;
     watermarkEnabled?: boolean;
     downloadEnabled?: boolean;
     worldcupEnabled?: boolean;
@@ -914,6 +892,8 @@ export class DemoProjectRepository implements IProjectRepository {
       watermarkEnabled: !!data.watermarkEnabled,
       downloadEnabled: data.downloadEnabled !== false,
       worldcupEnabled: data.worldcupEnabled ?? true,
+      feedbackTokensTotal: data.feedbackTokensTotal || 5,
+      feedbackTokensUsed: 0,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       designItems: [],
@@ -981,8 +961,10 @@ export class DemoProjectRepository implements IProjectRepository {
     };
 
     project.designItems = [...(project.designItems || []), newItem];
-    // 디자인항목당 5개 토큰 및 3회 수정횟수 추가
-    project.feedbackTokensTotal = (project.feedbackTokensTotal || 0) + 5;
+    // 기본 피드백 작성 허용 한도 (기본 5개) 유지
+    if (!project.feedbackTokensTotal) {
+      project.feedbackTokensTotal = 5;
+    }
     project.maxRevisionCount = (project.maxRevisionCount || 0) + 3;
     this.saveStorage(projects);
     return newItem;
@@ -1017,7 +999,7 @@ export class DemoProjectRepository implements IProjectRepository {
     if (project.concepts) {
       project.concepts = project.concepts.filter((c) => c.itemId !== itemId);
     }
-    project.feedbackTokensTotal = Math.max(5, (project.feedbackTokensTotal || 5) - 5);
+    project.feedbackTokensTotal = Math.max(5, project.feedbackTokensTotal || 5);
     project.maxRevisionCount = Math.max(3, (project.maxRevisionCount || 3) - 3);
     this.saveStorage(projects);
   }
@@ -1477,7 +1459,7 @@ export class DemoProjectRepository implements IProjectRepository {
       await this.logActivity(
         projectId,
         'concept_select',
-        '고객이 디자인 항목의 시안 선택을 취소했습니다. (관리자 확인 완료 피드백 존재로 토큰 미환급)'
+        '고객이 디자인 항목의 시안 선택을 취소했습니다. (관리자 확인 완료 피드백 존재로 작성 횟수 미환급)'
       );
     } else {
       refundedTokens = itemClientComments.length;
@@ -1489,7 +1471,7 @@ export class DemoProjectRepository implements IProjectRepository {
       await this.logActivity(
         projectId,
         'concept_select',
-        `고객이 디자인 항목의 시안 선택을 취소했습니다. (미확인 피드백 ${refundedTokens}건 취소 및 토큰 ${refundedTokens}개 자동 복구)`
+        `고객이 디자인 항목의 시안 선택을 취소했습니다. (미확인 피드백 ${refundedTokens}건 취소 및 작성 횟수 ${refundedTokens}회 자동 복구)`
       );
     }
 
@@ -1614,7 +1596,7 @@ export class DemoProjectRepository implements IProjectRepository {
     const project = projects.find((p) => p.id === projectId);
     if (!project) throw new Error('프로젝트를 찾을 수 없습니다.');
 
-    const total = project.feedbackTokensTotal ?? 20;
+    const total = project.feedbackTokensTotal ?? 5;
     const currentUsed = project.feedbackTokensUsed ?? 0;
     const nextUsed = currentUsed + 1;
 

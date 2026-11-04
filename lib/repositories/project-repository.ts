@@ -43,6 +43,7 @@ export interface IProjectRepository {
       dueDate?: string;
       maxRevisionCount: number;
       maxSelectionCount: number;
+      feedbackTokensTotal?: number;
       watermarkEnabled?: boolean;
       downloadEnabled?: boolean;
       worldcupEnabled?: boolean;
@@ -148,7 +149,7 @@ export interface IProjectRepository {
   // Estimate (견적서 관리)
   updateProjectEstimate(projectId: string, estimate: ProjectEstimate): Promise<ProjectEstimate>;
 
-  // Feedback Tokens (피드백 토큰 관리)
+  // Feedback Count Limits (피드백 작성 가능 횟수 관리)
   useFeedbackToken(projectId: string): Promise<{ remainingTokens: number; usedTokens: number }>;
   addFeedbackTokens(projectId: string, amount: number): Promise<number>;
   addRevisionCount(projectId: string, amount: number): Promise<number>;
