@@ -288,40 +288,23 @@ export default function ClientSharePage() {
               )}
             </div>
 
-            {/* 피드백 작성 가능 횟수 잔여표시는 최종후보 상단에 알맞게 배치 */}
-            <div className="flex-shrink-0 flex flex-col items-stretch sm:items-end gap-2.5 w-full sm:w-auto">
-              {/* Feedback Counter positioned directly above Final Candidate button */}
-              <div className="bg-zinc-50/90 border border-zinc-200/80 px-4 py-2 flex items-center justify-between sm:justify-end gap-4 shadow-sm">
-                <div className="flex items-center gap-1.5 text-zinc-500">
-                  <MessageSquare className="w-3.5 h-3.5 text-zinc-800" />
-                  <span className="text-[11px] font-semibold text-zinc-600 tracking-wider">
-                    피드백 작성 가능
-                  </span>
-                </div>
-                <div className="flex items-baseline gap-1 font-mono">
-                  <span className="text-xl font-bold text-zinc-900">{remainingTokens}</span>
-                  <span className="text-xs text-zinc-400">/ {tokensTotal}개</span>
-                </div>
-              </div>
+            {/* Action Buttons: Estimate & Final Candidates */}
+            <div className="flex-shrink-0 flex items-center gap-2 w-full sm:w-auto">
+              <Link
+                href={`/share/${shareToken}/estimate`}
+                className="w-1/2 sm:w-auto px-4 py-3 bg-white hover:bg-zinc-100 text-zinc-800 font-semibold text-xs tracking-wide shadow-[0_2px_10px_rgba(0,0,0,0.03)] border border-zinc-200/80 transition-all flex items-center justify-center gap-1.5"
+              >
+                <FileText className="w-3.5 h-3.5 text-zinc-600" />
+                <span>견적서 확인</span>
+              </Link>
 
-              {/* Action Buttons: Estimate & Final Candidates */}
-              <div className="flex items-center gap-2 w-full sm:w-auto">
-                <Link
-                  href={`/share/${shareToken}/estimate`}
-                  className="w-1/2 sm:w-auto px-4 py-3 bg-white hover:bg-zinc-100 text-zinc-800 font-semibold text-xs tracking-wide shadow-[0_2px_10px_rgba(0,0,0,0.03)] border border-zinc-200/80 transition-all flex items-center justify-center gap-1.5"
-                >
-                  <FileText className="w-3.5 h-3.5 text-zinc-600" />
-                  <span>견적서 확인</span>
-                </Link>
-
-                <Link
-                  href={`/share/${shareToken}/summary`}
-                  className="w-1/2 sm:w-auto px-5 py-3 bg-zinc-200 hover:bg-zinc-300 text-zinc-900 font-bold text-xs tracking-wide shadow-sm border border-zinc-300/80 transition-all flex items-center justify-center gap-2"
-                >
-                  <Trophy className="w-4 h-4 text-amber-500" />
-                  <span>선택시안 ({selectedItemsCount}/{designItems.length})</span>
-                </Link>
-              </div>
+              <Link
+                href={`/share/${shareToken}/summary`}
+                className="w-1/2 sm:w-auto px-5 py-3 bg-zinc-200 hover:bg-zinc-300 text-zinc-900 font-bold text-xs tracking-wide shadow-sm border border-zinc-300/80 transition-all flex items-center justify-center gap-2"
+              >
+                <Trophy className="w-4 h-4 text-amber-500" />
+                <span>선택시안 ({selectedItemsCount}/{designItems.length})</span>
+              </Link>
             </div>
           </div>
         </div>
@@ -420,11 +403,11 @@ export default function ClientSharePage() {
       {/* Floating Sticky Bottom Bar for Mobile */}
       <div className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-zinc-200/80 p-3.5 sm:hidden flex items-center justify-between gap-3 shadow-[0_-4px_16px_rgba(0,0,0,0.04)]">
         <div className="flex flex-col">
-          <span className="text-[10px] text-zinc-500 font-mono">
-            피드백 작성 가능: <strong>{remainingTokens}개 남음</strong>
-          </span>
           <span className="text-xs font-bold text-zinc-900">
             {selectedItemsCount > 0 ? `${selectedItemsCount}개 시안 선택됨` : '시안 미선택'}
+          </span>
+          <span className="text-[10px] text-zinc-400">
+            전체 {designItems.length}개 항목
           </span>
         </div>
 

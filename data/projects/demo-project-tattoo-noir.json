@@ -20,7 +20,7 @@
   "downloadEnabled": true,
   "worldcupEnabled": false,
   "createdAt": "2026-10-22T10:00:00Z",
-  "updatedAt": "2026-10-23T15:30:00Z",
+  "updatedAt": "2026-11-04T10:00:35.673Z",
   "estimate": {
     "id": "estimate-tattoo-noir-2026",
     "projectId": "demo-project-tattoo-noir",
@@ -35,8 +35,6 @@
     "senderEmail": "noir.ink.atelier@gmail.com",
     "senderAddress": "서울특별시 용산구 이태원로 42길 18, 지하 1층 아틀리에",
     "senderBankAccount": "카카오뱅크 3333-08-948129 (예금주: 김로아)",
-    "senderLogoUrl": "data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 44\" fill=\"none\"><rect width=\"240\" height=\"44\" fill=\"%2309090b\" rx=\"2\"/><text x=\"16\" y=\"27\" fill=\"%23ffffff\" font-family=\"'Pretendard', system-ui, sans-serif\" font-weight=\"900\" font-size=\"13\" letter-spacing=\"4\">NOIR INK ATELIER</text><circle cx=\"218\" cy=\"22\" r=\"3\" fill=\"%23d4af37\"/></svg>",
-    "senderLogoHeight": 40,
     "receiverCompany": "한소희 (개인 커스텀 의뢰)",
     "receiverRepresentative": "한소희 고객님",
     "receiverContact": "010-3819-7724",
