@@ -295,11 +295,13 @@ export default function ClientSharePage() {
           </div>
         </div>
 
-        {/* Real-time Floating Quick Navigator (실시간 퀵버튼) */}
+        {/* Real-time Floating Quick Navigator & Unified Mobile Bottom Bar */}
         <FloatingQuickNavigator
           designItems={designItems}
           concepts={concepts}
           selections={selections}
+          shareToken={shareToken}
+          selectedItemsCount={selectedItemsCount}
         />
 
         {/* Section: Design Items Presentation */}
@@ -348,27 +350,6 @@ export default function ClientSharePage() {
           </div>
         )}
       </main>
-
-      {/* Floating Sticky Bottom Bar for Mobile */}
-      <div className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-zinc-200/80 p-3.5 sm:hidden flex items-center justify-between gap-3 shadow-[0_-4px_16px_rgba(0,0,0,0.04)]">
-        <div className="flex flex-col">
-          <span className="text-xs font-bold text-zinc-900">
-            {selectedItemsCount > 0 ? `${selectedItemsCount}개 시안 선택됨` : '시안 미선택'}
-          </span>
-          <span className="text-[10px] text-zinc-400">
-            전체 {designItems.length}개 항목
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Link
-            href={`/share/${shareToken}/summary`}
-            className="px-4 py-2 bg-zinc-200 hover:bg-zinc-300 text-zinc-900 font-bold border border-zinc-300 text-xs shadow-sm"
-          >
-            선택시안
-          </Link>
-        </div>
-      </div>
 
       {/* Concept Detail Viewer Modal (Detail view with mobile slide and selection) */}
       <ImageViewerModal

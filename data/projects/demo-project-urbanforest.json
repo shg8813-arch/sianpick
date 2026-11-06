@@ -1,10 +1,10 @@
 {
   "id": "demo-project-urbanforest",
   "companyId": "company-urbanforest",
-  "companyName": "런 오브 더 밀",
+  "companyName": "어반 포레스트",
   "companyLogoUrl": "data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 240 38\" fill=\"none\"><text x=\"2\" y=\"25\" fill=\"%2318181b\" font-family=\"'Pretendard', system-ui, -apple-system, sans-serif\" font-weight=\"900\" font-size=\"16\" letter-spacing=\"3.5\">STUDIO ATELIER</text><circle cx=\"218\" cy=\"14\" r=\"3\" fill=\"%2318181b\"/></svg>",
   "ownerId": "demo-designer-id",
-  "title": "어반 포레스트 제주점 브랜딩",
+  "title": "어반 포레스트 브랜드 아이덴티티 리뉴얼",
   "clientName": "김민준 대표",
   "clientEmail": "client@urbanforest.design",
   "description": "친환경 라이프스타일 브랜드 어반 포레스트(Urban Forest)의 미니멀하고 감각적인 브랜드 포지셔닝을 위한 로고, 친환경 패키지, 쇼룸 메뉴판 통합 비주얼 시안 프로젝트입니다.",
@@ -20,7 +20,7 @@
   "downloadEnabled": true,
   "worldcupEnabled": false,
   "createdAt": "2026-10-18T08:00:00Z",
-  "updatedAt": "2026-11-06T01:09:03.701Z",
+  "updatedAt": "2026-11-06T01:12:44.107Z",
   "estimate": {
     "id": "estimate-urbanforest-2026",
     "projectId": "demo-project-urbanforest",
