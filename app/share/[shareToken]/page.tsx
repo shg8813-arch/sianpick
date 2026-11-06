@@ -166,23 +166,14 @@ export default function ClientSharePage() {
     });
   };
 
-  // Confirm Cancel Selection with Token Recovery Logic
+  // Confirm Cancel Selection
   const handleConfirmCancelSelection = async () => {
     if (!cancelTarget || !project) return;
     try {
       const repo = getProjectRepository();
-      const res = await repo.cancelItemSelection(project.id, cancelTarget.item.id);
+      await repo.cancelItemSelection(project.id, cancelTarget.item.id);
       await loadProject();
-
-      if (res.refundedTokens > 0) {
-        toast.success(
-          `시안 선택이 취소되었습니다. 미확인 피드백 ${res.refundedTokens}건이 취소되고 피드백 작성 가능 횟수 ${res.refundedTokens}회가 자동 복구되었습니다.`
-        );
-      } else if (res.hasAdminChecked) {
-        toast.info('시안 선택이 취소되었습니다. (확인 완료된 피드백이 있어 작성 횟수는 유지됩니다.)');
-      } else {
-        toast.success('시안 선택이 취소되었습니다. 전체 시안 목록으로 원상복구되었습니다.');
-      }
+      toast.success('시안 선택이 취소되었습니다. 작성된 피드백이 초기화되고 전체 시안 목록으로 원상복구되었습니다.');
     } catch {
       toast.error('선택 취소 처리 중 오류가 발생했습니다.');
     } finally {
@@ -432,35 +423,17 @@ export default function ClientSharePage() {
         isClientView={true}
       />
 
-      {/* Confirmation Modal for Selection Cancellation with Feedback Count Recovery Logic */}
+      {/* Confirmation Modal for Selection Cancellation */}
       {cancelTarget && (
         <ConfirmationModal
           isOpen={Boolean(cancelTarget)}
           onClose={() => setCancelTarget(null)}
           onConfirm={handleConfirmCancelSelection}
-          title={
-            cancelTarget.hasAdminChecked
-              ? '시안 선택 취소 안내 (피드백 횟수 복구 불가)'
-              : cancelTarget.uncheckedCount > 0
-              ? '시안 선택 취소 및 피드백 작성 횟수 자동 복구'
-              : '시안 선택 취소'
-          }
-          description={
-            cancelTarget.hasAdminChecked
-              ? `[${cancelTarget.item.name}]에 등록된 피드백 중 디자이너(관리자)가 이미 확인 완료한 피드백이 있어 피드백 작성 횟수는 복구되지 않습니다.\n\n정말 시안 선택을 취소하고 다시 전체 시안 목록으로 원상복구하시겠습니까?`
-              : cancelTarget.uncheckedCount > 0
-              ? `[${cancelTarget.item.name}]에 등록하신 피드백 ${cancelTarget.uncheckedCount}건은 아직 디자이너가 확인하지 않은 상태이므로 자동 취소되며, 사용된 피드백 작성 횟수 ${cancelTarget.uncheckedCount}회가 즉시 자동 복구됩니다.\n\n정말 시안 선택을 취소하시겠습니까?`
-              : `[${cancelTarget.item.name}]의 시안 선택을 취소하고 전체 시안 목록으로 원상복구하시겠습니까?`
-          }
-          confirmText={
-            cancelTarget.hasAdminChecked
-              ? '선택 취소 진행'
-              : cancelTarget.uncheckedCount > 0
-              ? `선택 취소 (${cancelTarget.uncheckedCount}회 복구)`
-              : '선택 취소'
-          }
+          title="시안 선택 취소 안내 (피드백 복구 불가)"
+          description={`시안 선택을 취소하면 [${cancelTarget.item.name}]에 작성된 피드백 기록이 모두 초기화(삭제)되며 다시 복구되지 않습니다.\n\n정말 시안 선택을 취소하고 전체 시안 목록으로 원상복구하시겠습니까?`}
+          confirmText="선택 취소 및 피드백 초기화"
           cancelText="돌아가기"
-          isDestructive={cancelTarget.hasAdminChecked}
+          isDestructive={true}
         />
       )}
 

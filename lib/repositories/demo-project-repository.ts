@@ -1441,42 +1441,22 @@ export class DemoProjectRepository implements IProjectRepository {
     const prevSelections = project.selections || [];
     project.selections = prevSelections.filter((s) => s.itemId !== itemId);
 
-    // 2. Find feedbacks written by client for this item
-    const itemConceptIds = (project.concepts || [])
-      .filter((c) => c.itemId === itemId)
-      .map((c) => c.id);
-    const itemClientComments = (project.comments || []).filter(
-      (c) =>
-        (c.itemId === itemId || itemConceptIds.includes(c.conceptId)) &&
-        c.authorType === 'client'
+    // 2. Clear all feedbacks written for this item (피드백 초기화)
+    const itemConceptIds = new Set(
+      (project.concepts || []).filter((c) => c.itemId === itemId).map((c) => c.id)
+    );
+    project.comments = (project.comments || []).filter(
+      (c) => c.itemId !== itemId && (!c.conceptId || !itemConceptIds.has(c.conceptId))
     );
 
-    const hasAdminChecked = itemClientComments.some((c) => c.status === 'resolved');
-
-    let refundedTokens = 0;
-    if (hasAdminChecked) {
-      refundedTokens = 0;
-      await this.logActivity(
-        projectId,
-        'concept_select',
-        '고객이 디자인 항목의 시안 선택을 취소했습니다. (관리자 확인 완료 피드백 존재로 작성 횟수 미환급)'
-      );
-    } else {
-      refundedTokens = itemClientComments.length;
-      if (refundedTokens > 0) {
-        const uncheckedCommentIds = new Set(itemClientComments.map((c) => c.id));
-        project.comments = (project.comments || []).filter((c) => !uncheckedCommentIds.has(c.id));
-        project.feedbackTokensUsed = Math.max(0, (project.feedbackTokensUsed || refundedTokens) - refundedTokens);
-      }
-      await this.logActivity(
-        projectId,
-        'concept_select',
-        `고객이 디자인 항목의 시안 선택을 취소했습니다. (미확인 피드백 ${refundedTokens}건 취소 및 작성 횟수 ${refundedTokens}회 자동 복구)`
-      );
-    }
+    await this.logActivity(
+      projectId,
+      'concept_select',
+      '고객이 디자인 항목의 시안 선택을 취소했습니다. (작성된 피드백 초기화 및 시안 목록 원상복구)'
+    );
 
     this.saveStorage(projects);
-    return { refundedTokens, hasAdminChecked };
+    return { refundedTokens: 0, hasAdminChecked: false };
   }
 
   async approveFinalProject(projectId: string, conceptId?: string): Promise<void> {

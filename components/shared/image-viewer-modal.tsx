@@ -4,8 +4,6 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Concept, PinComment, Selection } from '@/types';
 import {
   X,
-  ChevronLeft,
-  ChevronRight,
   ZoomIn,
   ZoomOut,
   Maximize2,
@@ -221,28 +219,6 @@ export function ImageViewerModal({
               />
             </div>
           </div>
-
-          {/* Left / Right Arrow navigation (Desktop & Tablet) */}
-          {concepts.length > 1 && (
-            <>
-              <button
-                type="button"
-                onClick={handlePrev}
-                className="absolute left-3 top-1/2 -translate-y-1/2 p-2.5 sm:p-3 rounded-full bg-black/60 hover:bg-black/90 text-white transition-all backdrop-blur-sm z-20 shadow-lg"
-                title="이전 시안 (키보드 좌측 방향키)"
-              >
-                <ChevronLeft className="w-5 h-5" />
-              </button>
-              <button
-                type="button"
-                onClick={handleNext}
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-2.5 sm:p-3 rounded-full bg-black/60 hover:bg-black/90 text-white transition-all backdrop-blur-sm z-20 shadow-lg"
-                title="다음 시안 (키보드 우측 방향키)"
-              >
-                <ChevronRight className="w-5 h-5" />
-              </button>
-            </>
-          )}
 
           {/* Mobile slide swipe helper indicator & Dots */}
           <div className="absolute bottom-3 left-0 right-0 z-20 flex flex-col items-center gap-1.5 pointer-events-none">

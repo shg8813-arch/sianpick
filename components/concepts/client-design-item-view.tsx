@@ -91,11 +91,7 @@ export function ClientDesignItemView({
                 <Check className="w-3.5 h-3.5 text-emerald-600" />
                 선택된 시안: <strong>0{candidateConcept.displayOrder || 1}</strong>
               </span>
-            ) : (
-              <span className="text-xs font-semibold text-zinc-500 bg-zinc-100 px-2.5 py-0.5">
-                시안 {itemConcepts.length}개 준비됨
-              </span>
-            )}
+            ) : null}
           </div>
 
           {item.description && (
@@ -183,34 +179,8 @@ export function ClientDesignItemView({
                   </div>
                 ))}
               </div>
-
-              {/* Informative Step Guide (Tightened spacing) */}
-              <div className="p-3 sm:p-3.5 bg-white border border-dashed border-zinc-200 shadow-sm flex items-center gap-3 text-xs text-zinc-600">
-                <div className="w-7 h-7 rounded-full bg-zinc-100 flex items-center justify-center shrink-0 text-zinc-800">
-                  <Eye className="w-3.5 h-3.5" />
-                </div>
-                <div className="space-y-0.5">
-                  <span className="font-bold text-zinc-900 text-[11px] sm:text-xs block">
-                    시안 상세 확인 및 선택 안내
-                  </span>
-                  <p className="text-zinc-500 text-[11px] leading-relaxed">
-                    시안을 클릭하여 상세 화면에서 확인하신 후 <strong>[이 시안을 대표 시안으로 선택하기]</strong>를 진행해주세요.
-                    시안 선택 후 하단 피드백 작업창이 활성화됩니다.
-                  </p>
-                </div>
-              </div>
             </>
           )}
-
-          {/* Standby Feedback Box (Waiting for selection) */}
-          <InlineItemFeedback
-            item={item}
-            selectedConcept={null}
-            comments={comments}
-            tokensRemaining={remainingTokens}
-            tokensTotal={tokensTotal}
-            onAddComment={onAddComment}
-          />
         </div>
       ) : (
         /* CASE 2: CONCEPT IS SELECTED -> Clean Hero Selected Concept Only + Activated Feedback + Revisions/Final comparison */
