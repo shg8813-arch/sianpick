@@ -252,7 +252,7 @@ export default function ClientSharePage() {
         </div>
       </header>
 
-      <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 w-full space-y-8">
+      <main className="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 lg:pb-8 w-full space-y-8">
         {/* Project Client Greeting & Revision Meter Banner */}
         <div className="bg-white shadow-[0_12px_45px_rgba(0,0,0,0.035)] p-6 sm:p-9 border border-zinc-100">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">

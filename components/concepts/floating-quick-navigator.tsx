@@ -151,25 +151,27 @@ export function FloatingQuickNavigator({
         </aside>
       )}
 
-      {/* 2. Unified Mobile Sticky Bottom Bar (시안 퀵버튼 + 하단바 하나로 통일) */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-zinc-200/90 px-3.5 py-2.5 flex items-center justify-between gap-2 shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
-        {/* Real-time Quick Navigation Button inside the bar */}
+      {/* 2. Unified Mobile Sticky Bottom Bar (시안 퀵버튼과 하단바를 하나로 통일) */}
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-zinc-200/90 px-3.5 py-2.5 flex items-center justify-between gap-2 shadow-[0_-4px_25px_rgba(0,0,0,0.08)]">
+        {/* Real-time Quick Navigation Pill inside the unified bar */}
         {designItems.length > 1 ? (
           <button
             type="button"
             onClick={() => setIsMobileOpen(true)}
-            className="flex items-center gap-1.5 px-3 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-900 rounded-lg text-xs font-bold transition-all border border-zinc-200/80 active:scale-95 min-w-0"
+            className="flex items-center gap-1.5 px-3 py-2 bg-zinc-900 text-white rounded-lg text-xs font-semibold shadow-sm active:scale-95 transition-all shrink-0 hover:bg-zinc-800"
+            title="시안 퀵버튼 목록 열기"
           >
-            <List className="w-3.5 h-3.5 text-zinc-700 shrink-0" />
-            <span className="truncate max-w-[125px] sm:max-w-[160px]">
-              0{activeIndex + 1}. {activeItem?.name || '시안 항목'}
+            <List className="w-3.5 h-3.5 text-zinc-300" />
+            <span>시안 퀵버튼</span>
+            <span className="font-mono text-[10px] text-zinc-300 bg-zinc-800 px-1.5 py-0.5 rounded">
+              0{activeIndex + 1}/{designItems.length}
             </span>
-            <ChevronUp className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+            <ChevronUp className="w-3.5 h-3.5 text-zinc-400" />
           </button>
         ) : (
-          <div className="flex flex-col">
+          <div className="flex flex-col shrink-0">
             <span className="text-xs font-bold text-zinc-900">
-              {selectedItemsCount > 0 ? `${selectedItemsCount}개 시안 선택됨` : '시안 미선택'}
+              {selectedItemsCount > 0 ? `${selectedItemsCount}개 선택됨` : '시안 미선택'}
             </span>
             <span className="text-[10px] text-zinc-400">
               전체 {designItems.length}개 항목
@@ -177,14 +179,20 @@ export function FloatingQuickNavigator({
           </div>
         )}
 
-        {/* Right Side: Selection Status & Final Candidate Summary Button */}
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="text-[11px] text-zinc-500 font-medium">
-            {selectedItemsCount > 0 ? `${selectedItemsCount}/${designItems.length} 선택` : '시안 미선택'}
-          </span>
+        {/* Right Side: Selection Status & Candidate Summary Link Button */}
+        <div className="flex items-center gap-2.5 min-w-0 shrink-0">
+          <div className="text-right flex flex-col items-end">
+            <span className="text-xs font-bold text-zinc-900 truncate max-w-[105px]">
+              {selectedItemsCount > 0 ? `${selectedItemsCount}개 선택됨` : '시안 미선택'}
+            </span>
+            <span className="text-[10px] text-zinc-400">
+              전체 {designItems.length}개 항목
+            </span>
+          </div>
+
           <Link
             href={`/share/${shareToken}/summary`}
-            className="px-3.5 py-2 bg-zinc-900 text-white font-bold rounded-lg text-xs shadow-sm hover:bg-zinc-800 active:scale-95 transition-all"
+            className="px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-900 border border-zinc-300 font-bold rounded-lg text-xs transition-all active:scale-95 shrink-0"
           >
             선택시안
           </Link>
