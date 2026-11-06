@@ -18,6 +18,7 @@ import {
   Lock,
   FileText,
   MessageSquare,
+  Check,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -28,9 +29,6 @@ export default function ClientSharePage() {
   const [project, setProject] = useState<Project | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  // Filter state by design item
-  const [selectedItemFilter, setSelectedItemFilter] = useState<string>('all');
 
   // Viewer Modal State (scoped to the clicked design item concepts)
   const [isViewerOpen, setIsViewerOpen] = useState(false);
@@ -213,10 +211,6 @@ export default function ClientSharePage() {
     await loadProject();
   };
 
-  const displayedItems = selectedItemFilter === 'all'
-    ? designItems
-    : designItems.filter((item) => item.id === selectedItemFilter);
-
   const selectedItemsCount = selections.length;
 
   return (
@@ -300,53 +294,67 @@ export default function ClientSharePage() {
           </div>
         </div>
 
-        {/* Design Item Filter Tabs */}
-        {designItems.length > 0 && (
-          <div className="flex items-center gap-2 overflow-x-auto pb-1">
-            <button
-              type="button"
-              onClick={() => setSelectedItemFilter('all')}
-              className={`px-4 py-2 text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 ${
-                selectedItemFilter === 'all'
-                  ? 'bg-zinc-200 text-zinc-900 font-bold border border-zinc-300 shadow-sm'
-                  : 'bg-white text-zinc-600 hover:text-zinc-900 hover:bg-zinc-50 shadow-[0_2px_8px_rgba(0,0,0,0.025)] border border-zinc-200/60'
-              }`}
-            >
-              <span>전체 시안 ({concepts.length})</span>
-            </button>
+        {/* 목록형 퀵버튼 (Design Item Quick Jump Buttons) */}
+        {designItems.length > 1 && (
+          <div className="bg-white border border-zinc-200/90 shadow-[0_4px_20px_rgba(0,0,0,0.03)] p-4 sm:p-5 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-zinc-900 tracking-tight">
+                시안 항목 바로가기
+              </span>
+              <span className="text-[11px] text-zinc-400 font-mono">
+                전체 {designItems.length}개 항목
+              </span>
+            </div>
 
-            {designItems.map((item) => {
-              const count = concepts.filter((c) => c.itemId === item.id).length;
-              const hasCandidate = selections.some((s) => s.itemId === item.id);
-              const isCurrent = selectedItemFilter === item.id;
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+              {designItems.map((item, idx) => {
+                const count = concepts.filter((c) => c.itemId === item.id).length;
+                const candidate = selections.find((s) => s.itemId === item.id);
+                const isSelected = Boolean(candidate);
 
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setSelectedItemFilter(item.id)}
-                  className={`px-4 py-2 text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 ${
-                    isCurrent
-                      ? 'bg-zinc-200 text-zinc-900 font-bold border border-zinc-300 shadow-sm'
-                      : 'bg-white text-zinc-600 hover:text-zinc-900 hover:bg-zinc-50 shadow-[0_2px_8px_rgba(0,0,0,0.025)] border border-zinc-200/60'
-                  }`}
-                >
-                  <span>{item.name}</span>
-                  <span className={`text-[10px] px-1.5 py-0.2 ${isCurrent ? 'bg-zinc-300 text-zinc-900 font-bold' : 'bg-zinc-100 text-zinc-600'}`}>
-                    {count}
-                  </span>
-                  {hasCandidate && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" title="후보 선택 완료" />
-                  )}
-                </button>
-              );
-            })}
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      const el = document.getElementById(`design-item-${item.id}`);
+                      if (el) {
+                        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      }
+                    }}
+                    className="flex items-center justify-between p-3 bg-zinc-50 hover:bg-zinc-100/90 border border-zinc-200/80 text-left transition-all group"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="font-mono text-xs font-bold text-zinc-400 group-hover:text-zinc-900 shrink-0">
+                        0{idx + 1}
+                      </span>
+                      <span className="text-xs font-bold text-zinc-800 truncate">
+                        {item.name}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0 ml-2">
+                      {isSelected ? (
+                        <span className="text-[10px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 flex items-center gap-1 shadow-xs">
+                          <Check className="w-3 h-3 text-emerald-600" />
+                          선택완료
+                        </span>
+                      ) : (
+                        <span className="text-[10px] text-zinc-500 font-mono bg-zinc-100 px-1.5 py-0.5">
+                          시안 {count}개
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
 
         {/* Section: Design Items Presentation */}
         <div className="space-y-20 sm:space-y-12">
-          {displayedItems.map((item, itemIdx) => (
+          {designItems.map((item, itemIdx) => (
             <ClientDesignItemView
               key={item.id}
               item={item}

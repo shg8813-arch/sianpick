@@ -307,32 +307,34 @@ export function ImageViewerModal({
               </a>
             )}
 
-            {/* Design Specifications */}
-            <div className="space-y-2.5 text-xs bg-zinc-950/70 p-4 rounded-xl border border-zinc-800">
-              {currentConcept.colorFontDescription && (
-                <div className="flex items-start gap-2.5 text-zinc-300">
-                  <Palette className="w-4 h-4 text-zinc-400 flex-shrink-0 mt-0.5" />
-                  <div className="space-y-0.5">
-                    <span className="text-[10px] text-zinc-400 font-semibold block uppercase">
-                      컬러 &amp; 서체 컨셉
-                    </span>
-                    <span>{currentConcept.colorFontDescription}</span>
+            {/* Design Specifications (컬러/서체 또는 가이드 정보가 있을 때만 노출) */}
+            {Boolean(currentConcept.colorFontDescription || currentConcept.usageRecommendation) && (
+              <div className="space-y-2.5 text-xs bg-zinc-950/70 p-4 rounded-xl border border-zinc-800">
+                {currentConcept.colorFontDescription && (
+                  <div className="flex items-start gap-2.5 text-zinc-300">
+                    <Palette className="w-4 h-4 text-zinc-400 flex-shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      <span className="text-[10px] text-zinc-400 font-semibold block uppercase">
+                        컬러 &amp; 서체 컨셉
+                      </span>
+                      <span>{currentConcept.colorFontDescription}</span>
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {currentConcept.usageRecommendation && (
-                <div className="flex items-start gap-2.5 text-zinc-300 pt-2 border-t border-zinc-800/80">
-                  <Compass className="w-4 h-4 text-zinc-400 flex-shrink-0 mt-0.5" />
-                  <div className="space-y-0.5">
-                    <span className="text-[10px] text-zinc-400 font-semibold block uppercase">
-                      활용 가이드
-                    </span>
-                    <span>{currentConcept.usageRecommendation}</span>
+                {currentConcept.usageRecommendation && (
+                  <div className="flex items-start gap-2.5 text-zinc-300 pt-2 border-t border-zinc-800/80">
+                    <Compass className="w-4 h-4 text-zinc-400 flex-shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      <span className="text-[10px] text-zinc-400 font-semibold block uppercase">
+                        활용 가이드
+                      </span>
+                      <span>{currentConcept.usageRecommendation}</span>
+                    </div>
                   </div>
-                </div>
-              )}
-            </div>
+                )}
+              </div>
+            )}
 
             <div className="p-3 bg-zinc-950/40 rounded-xl border border-zinc-800/70 text-[11px] text-zinc-400 leading-relaxed">
               상세 화면에서 시안을 확인한 후 아래 버튼을 눌러 선택해주세요. 선택이 확정되면 첫 화면에서 상세 피드백 작성란이 활성화됩니다.

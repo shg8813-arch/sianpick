@@ -68,7 +68,7 @@ export function ClientDesignItemView({
   const hasRevisions = versions.length > 1 || Boolean(latestVersion?.isFinal);
 
   return (
-    <section className="space-y-4 pb-16 sm:pb-12 border-b-2 sm:border-b border-zinc-200/90 last:border-b-0">
+    <section id={`design-item-${item.id}`} className="scroll-mt-24 space-y-4 pb-16 sm:pb-12 border-b-2 sm:border-b border-zinc-200/90 last:border-b-0">
       {/* Editorial Section Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-3 border-b border-zinc-200/70">
         <div className="space-y-1">
