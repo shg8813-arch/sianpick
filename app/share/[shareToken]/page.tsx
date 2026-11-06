@@ -7,6 +7,7 @@ import { Project, Concept, PinComment, Selection, DesignItem } from '@/types';
 import { getProjectRepository } from '@/lib/repositories';
 import { STUDIO_ATELIER_LOGO_SVG } from '@/lib/demo/sample-data';
 import { ClientDesignItemView } from '@/components/concepts/client-design-item-view';
+import { FloatingQuickNavigator } from '@/components/concepts/floating-quick-navigator';
 import { ImageViewerModal } from '@/components/shared/image-viewer-modal';
 import { ConfirmationModal } from '@/components/shared/confirmation-modal';
 import { FinalApprovalModal } from '@/components/revisions/final-approval-modal';
@@ -294,63 +295,12 @@ export default function ClientSharePage() {
           </div>
         </div>
 
-        {/* 목록형 퀵버튼 (Design Item Quick Jump Buttons) */}
-        {designItems.length > 1 && (
-          <div className="bg-white border border-zinc-200/90 shadow-[0_4px_20px_rgba(0,0,0,0.03)] p-4 sm:p-5 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-zinc-900 tracking-tight">
-                시안 항목 바로가기
-              </span>
-              <span className="text-[11px] text-zinc-400 font-mono">
-                전체 {designItems.length}개 항목
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-              {designItems.map((item, idx) => {
-                const count = concepts.filter((c) => c.itemId === item.id).length;
-                const candidate = selections.find((s) => s.itemId === item.id);
-                const isSelected = Boolean(candidate);
-
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      const el = document.getElementById(`design-item-${item.id}`);
-                      if (el) {
-                        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                      }
-                    }}
-                    className="flex items-center justify-between p-3 bg-zinc-50 hover:bg-zinc-100/90 border border-zinc-200/80 text-left transition-all group"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="font-mono text-xs font-bold text-zinc-400 group-hover:text-zinc-900 shrink-0">
-                        0{idx + 1}
-                      </span>
-                      <span className="text-xs font-bold text-zinc-800 truncate">
-                        {item.name}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 shrink-0 ml-2">
-                      {isSelected ? (
-                        <span className="text-[10px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 flex items-center gap-1 shadow-xs">
-                          <Check className="w-3 h-3 text-emerald-600" />
-                          선택완료
-                        </span>
-                      ) : (
-                        <span className="text-[10px] text-zinc-500 font-mono bg-zinc-100 px-1.5 py-0.5">
-                          시안 {count}개
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
+        {/* Real-time Floating Quick Navigator (실시간 퀵버튼) */}
+        <FloatingQuickNavigator
+          designItems={designItems}
+          concepts={concepts}
+          selections={selections}
+        />
 
         {/* Section: Design Items Presentation */}
         <div className="space-y-20 sm:space-y-12">
