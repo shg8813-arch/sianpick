@@ -73,7 +73,7 @@ export function FloatingQuickNavigator({
       {/* 1. Desktop Floating Real-time Quick Navigator (Fixed Right Side) */}
       {designItems.length > 1 && (
         <aside
-          aria-label="실시간 시안 퀵버튼"
+          aria-label="시안 바로가기"
           className="hidden lg:flex fixed right-6 top-1/2 -translate-y-1/2 z-40 flex-col bg-white/95 backdrop-blur-md border border-zinc-200/90 shadow-[0_12px_40px_rgba(0,0,0,0.08)] p-2.5 rounded-2xl w-56 transition-all"
         >
           {/* Header */}
@@ -81,7 +81,7 @@ export function FloatingQuickNavigator({
             <div className="flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-pulse" />
               <span className="text-[11px] font-bold text-zinc-900 tracking-wider">
-                시안 퀵버튼
+                시안 목록
               </span>
             </div>
             <span className="text-[10px] font-mono text-zinc-400">
@@ -151,7 +151,7 @@ export function FloatingQuickNavigator({
         </aside>
       )}
 
-      {/* 2. Unified Mobile Sticky Bottom Bar (시안 퀵버튼과 하단바를 하나로 통일) */}
+      {/* 2. Unified Mobile Sticky Bottom Bar (통합 하단바) */}
       <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-zinc-200/90 px-3.5 py-2.5 flex items-center justify-between gap-2 shadow-[0_-4px_25px_rgba(0,0,0,0.08)]">
         {/* Real-time Quick Navigation Pill inside the unified bar */}
         {designItems.length > 1 ? (
@@ -159,11 +159,10 @@ export function FloatingQuickNavigator({
             type="button"
             onClick={() => setIsMobileOpen(true)}
             className="flex items-center gap-1.5 px-3 py-2 bg-zinc-900 text-white rounded-lg text-xs font-semibold shadow-sm active:scale-95 transition-all shrink-0 hover:bg-zinc-800"
-            title="시안 퀵버튼 목록 열기"
+            title="시안 목록 열기"
           >
             <List className="w-3.5 h-3.5 text-zinc-300" />
-            <span>시안 퀵버튼</span>
-            <span className="font-mono text-[10px] text-zinc-300 bg-zinc-800 px-1.5 py-0.5 rounded">
+            <span className="font-mono text-xs font-bold text-zinc-100">
               0{activeIndex + 1}/{designItems.length}
             </span>
             <ChevronUp className="w-3.5 h-3.5 text-zinc-400" />
