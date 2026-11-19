@@ -16,7 +16,9 @@ import {
   RefreshCw,
   LogOut,
   Building,
+  KeyRound,
 } from 'lucide-react';
+import { ChangePasswordModal } from '@/components/shared/change-password-modal';
 import { toast } from 'sonner';
 
 interface StudioAccount {
@@ -52,6 +54,7 @@ export default function PlatformAdminPage() {
     errorCount: 0,
   });
   const [isLoading, setIsLoading] = useState(true);
+  const [isPasswordOpen, setIsPasswordOpen] = useState(false);
   const [adminUser, setAdminUser] = useState<any>(null);
 
   // Check Admin Guard
@@ -216,6 +219,14 @@ export default function PlatformAdminPage() {
             </Link>
 
             <button
+              onClick={() => setIsPasswordOpen(true)}
+              className="px-3 py-1.5 bg-zinc-800/80 hover:bg-zinc-700 text-xs text-zinc-300 transition-colors flex items-center gap-1.5 border border-zinc-700/60"
+            >
+              <KeyRound className="w-3.5 h-3.5" />
+              <span>비밀번호 변경</span>
+            </button>
+
+            <button
               onClick={handleLogout}
               className="px-3 py-1.5 bg-zinc-800/80 hover:bg-rose-950 hover:text-rose-400 text-xs text-zinc-400 transition-colors flex items-center gap-1.5 border border-zinc-700/60"
             >
@@ -225,6 +236,8 @@ export default function PlatformAdminPage() {
           </div>
         </div>
       </header>
+
+      <ChangePasswordModal isOpen={isPasswordOpen} onClose={() => setIsPasswordOpen(false)} />
 
       {/* Main Container */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 w-full space-y-6">

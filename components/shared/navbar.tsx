@@ -3,7 +3,8 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Layers, LayoutDashboard, MessageSquare, LogIn, LogOut, User, Sparkles } from 'lucide-react';
+import { Layers, LayoutDashboard, MessageSquare, LogIn, LogOut, User, Sparkles, KeyRound } from 'lucide-react';
+import { ChangePasswordModal } from '@/components/shared/change-password-modal';
 import { authService } from '@/lib/auth/auth-service';
 import { UserProfile } from '@/types';
 import { FeedbackModal } from '@/components/feedback/feedback-modal';
@@ -13,6 +14,7 @@ export function Navbar() {
   const router = useRouter();
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
+  const [isPasswordOpen, setIsPasswordOpen] = useState(false);
 
   useEffect(() => {
     setCurrentUser(authService.getCurrentUser());
@@ -89,6 +91,15 @@ export function Navbar() {
 
                 <button
                   type="button"
+                  onClick={() => setIsPasswordOpen(true)}
+                  className="p-2 text-zinc-400 hover:text-zinc-700 transition-colors"
+                  title="비밀번호 변경"
+                >
+                  <KeyRound className="w-4 h-4" />
+                </button>
+
+                <button
+                  type="button"
                   onClick={handleLogout}
                   className="p-2 text-zinc-400 hover:text-zinc-700 transition-colors"
                   title="로그아웃"
@@ -121,6 +132,7 @@ export function Navbar() {
 
       {/* Global Feedback Modal */}
       <FeedbackModal isOpen={isFeedbackOpen} onClose={() => setIsFeedbackOpen(false)} />
+      <ChangePasswordModal isOpen={isPasswordOpen} onClose={() => setIsPasswordOpen(false)} />
     </>
   );
 }

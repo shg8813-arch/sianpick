@@ -128,6 +128,56 @@ export async function POST(req: NextRequest) {
       return res;
     }
 
+    // 비밀번호 변경: 로그인 세션(디자이너/관리자) + 현재 비밀번호 확인 필수
+    if (action === 'change_password') {
+      const session = getSession(req);
+      if (!session) {
+        return NextResponse.json({ success: false, error: '로그인이 필요합니다.' }, { status: 401 });
+      }
+      const current = String(body.currentPassword || '');
+      const next = String(body.newPassword || '');
+      if (next.length < MIN_PASSWORD_LENGTH) {
+        return NextResponse.json(
+          { success: false, error: `새 비밀번호는 ${MIN_PASSWORD_LENGTH}자 이상이어야 합니다.` },
+          { status: 400 }
+        );
+      }
+      if (next === current) {
+        return NextResponse.json(
+          { success: false, error: '현재 비밀번호와 다른 비밀번호를 입력해주세요.' },
+          { status: 400 }
+        );
+      }
+
+      const key = clientKey(req, `chpw:${session.uid}`);
+      if (isRateLimited(key)) {
+        return NextResponse.json(
+          { success: false, error: '시도가 너무 많습니다. 10분 후 다시 시도해주세요.' },
+          { status: 429 }
+        );
+      }
+
+      const me = users.find((u) => u.id === session.uid);
+      if (!me || me.status === 'suspended') {
+        return NextResponse.json({ success: false, error: '유효하지 않은 세션입니다.' }, { status: 401 });
+      }
+      if (!verifyPassword(current, me.passwordHash).ok) {
+        recordFailure(key);
+        return NextResponse.json({ success: false, error: '현재 비밀번호가 일치하지 않습니다.' }, { status: 401 });
+      }
+
+      clearFailures(key);
+      me.passwordHash = hashPassword(next);
+      await saveServerUsers(users);
+      await logServerError({
+        type: 'auth',
+        severity: 'info',
+        message: `비밀번호 변경: ${me.email}`,
+        source: '/api/auth',
+      });
+      return NextResponse.json({ success: true, message: '비밀번호가 변경되었습니다.' });
+    }
+
     // 아이디 찾기 (이메일 조회)
     if (action === 'find_account') {
       const email = String(body.email || '').trim().toLowerCase();
