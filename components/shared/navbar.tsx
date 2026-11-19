@@ -92,10 +92,11 @@ export function Navbar() {
                 <button
                   type="button"
                   onClick={() => setIsPasswordOpen(true)}
-                  className="p-2 text-zinc-400 hover:text-zinc-700 transition-colors"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 bg-zinc-50 hover:bg-zinc-100 text-zinc-700 border border-zinc-200 transition-all rounded-sm"
                   title="비밀번호 변경"
                 >
-                  <KeyRound className="w-4 h-4" />
+                  <KeyRound className="w-3.5 h-3.5 text-zinc-500" />
+                  <span>비밀번호 변경</span>
                 </button>
 
                 <button
