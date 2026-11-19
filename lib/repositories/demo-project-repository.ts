@@ -1618,7 +1618,7 @@ export class DemoProjectRepository implements IProjectRepository {
   }
 
   // Studio Profile Management (대시보드 메인에서 관리되는 로고 & 견적 공급자 정보)
-  async getStudioProfile(): Promise<StudioProfile> {
+  async getStudioProfile(shareToken?: string): Promise<StudioProfile> {
     if (typeof window !== 'undefined') {
       try {
         const key = this.getStudioProfileKey();
@@ -1630,7 +1630,7 @@ export class DemoProjectRepository implements IProjectRepository {
           } catch {}
         }
 
-        const res = await fetch('/api/studio');
+        const res = await fetch(shareToken ? `/api/studio?token=${encodeURIComponent(shareToken)}` : '/api/studio');
         if (res.ok) {
           const data = await res.json();
           if (data.success && data.profile) {

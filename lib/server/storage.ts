@@ -2,11 +2,11 @@ import fs from 'fs/promises';
 import path from 'path';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { Project, Company, StudioProfile } from '@/types';
+import { externalizeDataUrls } from '@/lib/server/uploads';
 import {
   INITIAL_DEMO_PROJECT,
   INITIAL_TATTOO_PROJECT,
   INITIAL_COMPANIES,
-  INITIAL_STUDIO_PROFILE,
 } from '@/lib/demo/sample-data';
 
 export interface ServerUserAccount {
@@ -138,9 +138,21 @@ async function dbListByPrefix<T>(prefix: string): Promise<T[]> {
 let isInitialized = false;
 let usersMemoryCache: ServerUserAccount[] | null = null;
 let companiesMemoryCache: Company[] | null = null;
-let studioMemoryCache: StudioProfile | null = null;
 let logsMemoryCache: SystemErrorLog[] | null = null;
 const projectsMemoryCache = new Map<string, Project>();
+
+// 소유자 개념이 없던 시절의 데이터 보정:
+//  - ownerId 가 없는 프로젝트 = 실사용 계정(knitfilm)의 프로젝트
+//  - 'demo-designer-id' (샘플 데이터 상수) = 데모 계정(demo-designer)
+export const LEGACY_DEFAULT_OWNER = 'knitfilm-designer';
+const LEGACY_SAMPLE_OWNER_ALIAS: Record<string, string> = { 'demo-designer-id': 'demo-designer' };
+
+function normalizeProject<T extends Project>(p: T): T {
+  const raw = p.ownerId as string | undefined;
+  if (!raw) return { ...p, ownerId: LEGACY_DEFAULT_OWNER };
+  const alias = LEGACY_SAMPLE_OWNER_ALIAS[raw];
+  return alias ? { ...p, ownerId: alias } : p;
+}
 
 function isNewer(candidate: Project, current?: Project): boolean {
   if (!current) return true;
@@ -211,7 +223,7 @@ export async function initServerStorage(): Promise<void> {
           const raw = await fs.readFile(path.join(STATIC_PROJECTS_DIR, file), 'utf-8');
           const p = JSON.parse(raw) as Project;
           if (p && p.id && isNewer(p, projectsMemoryCache.get(p.id))) {
-            projectsMemoryCache.set(p.id, p);
+            projectsMemoryCache.set(p.id, normalizeProject(p));
           }
         } catch {}
       }
@@ -228,7 +240,7 @@ export async function initServerStorage(): Promise<void> {
             const raw = await fs.readFile(path.join(WRITABLE_PROJECTS_DIR, file), 'utf-8');
             const p = JSON.parse(raw) as Project;
             if (p && p.id && isNewer(p, projectsMemoryCache.get(p.id))) {
-              projectsMemoryCache.set(p.id, p);
+              projectsMemoryCache.set(p.id, normalizeProject(p));
             }
           } catch {}
         }
@@ -267,7 +279,7 @@ async function loadProjectsDbMode(): Promise<Map<string, Project>> {
       map.delete(row.id);
       continue;
     }
-    if (isNewer(row, map.get(row.id))) map.set(row.id, row);
+    if (isNewer(row, map.get(row.id))) map.set(row.id, normalizeProject(row));
   }
   return map;
 }
@@ -305,13 +317,18 @@ export async function getServerCompanies(): Promise<Company[]> {
   await initServerStorage();
 
   const companies = await readJsonFile<Company[]>('companies.json', INITIAL_COMPANIES);
-  if (Array.isArray(companies)) {
-    companiesMemoryCache = companies;
-    return companies;
-  }
+  const list = await withCompanyOwners(Array.isArray(companies) ? companies : INITIAL_COMPANIES);
+  companiesMemoryCache = list;
+  return list;
+}
 
-  companiesMemoryCache = INITIAL_COMPANIES;
-  return INITIAL_COMPANIES;
+/** ownerId 가 없는 기존 업체는 해당 업체를 참조하는 프로젝트의 소유자를 따른다 (없으면 데모 계정) */
+async function withCompanyOwners(list: Company[]): Promise<Company[]> {
+  if (list.every((c) => c.ownerId)) return list;
+  const projects = await getServerProjects();
+  const ownerByCompany = new Map<string, string>();
+  for (const p of projects) if (p.companyId && !ownerByCompany.has(p.companyId)) ownerByCompany.set(p.companyId, p.ownerId);
+  return list.map((c) => (c.ownerId ? c : { ...c, ownerId: ownerByCompany.get(c.id) || 'demo-designer' }));
 }
 
 export async function saveServerCompanies(companies: Company[]): Promise<void> {
@@ -320,27 +337,26 @@ export async function saveServerCompanies(companies: Company[]): Promise<void> {
   await atomicWriteJson('companies.json', companies);
 }
 
-// Studio Profile
-export async function getServerStudioProfile(): Promise<StudioProfile> {
-  if (!getDb() && studioMemoryCache) {
-    return studioMemoryCache;
-  }
-  await initServerStorage();
-
-  const profile = await readJsonFile<StudioProfile>('studio.json', INITIAL_STUDIO_PROFILE);
-  if (profile && profile.studioName) {
-    studioMemoryCache = profile;
-    return profile;
-  }
-
-  studioMemoryCache = INITIAL_STUDIO_PROFILE;
-  return INITIAL_STUDIO_PROFILE;
+// Studio Profile (소유 디자이너별)
+function studioKey(ownerId: string): string {
+  return `studio/${ownerId.replace(/[^a-zA-Z0-9_-]/g, '_')}.json`;
 }
 
-export async function saveServerStudioProfile(profile: StudioProfile): Promise<void> {
-  studioMemoryCache = profile;
+export async function getServerStudioProfileFor(ownerId: string): Promise<StudioProfile | null> {
   await initServerStorage();
-  await atomicWriteJson('studio.json', profile);
+  let profile = await readJsonFile<StudioProfile | null>(studioKey(ownerId), null);
+  // 소유자 개념 도입 전의 단일 프로필은 실사용 계정의 것으로 간주
+  if (!profile && ownerId === LEGACY_DEFAULT_OWNER) {
+    profile = await readJsonFile<StudioProfile | null>('studio.json', null);
+  }
+  return profile && profile.studioName ? profile : null;
+}
+
+export async function saveServerStudioProfileFor(ownerId: string, profile: StudioProfile): Promise<StudioProfile> {
+  await initServerStorage();
+  const { value } = await externalizeDataUrls(profile);
+  await atomicWriteJson(studioKey(ownerId), value);
+  return value;
 }
 
 // Projects
@@ -362,7 +378,7 @@ export async function getServerProjects(): Promise<Project[]> {
     );
   }
 
-  return [INITIAL_DEMO_PROJECT, INITIAL_TATTOO_PROJECT];
+  return [normalizeProject(INITIAL_DEMO_PROJECT), normalizeProject(INITIAL_TATTOO_PROJECT)];
 }
 
 export async function getServerProjectById(id: string): Promise<Project | null> {
@@ -372,7 +388,7 @@ export async function getServerProjectById(id: string): Promise<Project | null> 
     const row = await dbGet<StoredProject>(`projects/${id}.json`);
     if (row?.__deleted) return null;
     const seeded = projectsMemoryCache.get(id);
-    if (row && row.id) return isNewer(row, seeded) ? row : seeded!;
+    if (row && row.id) return normalizeProject(isNewer(row, seeded) ? row : seeded!);
     if (seeded) return seeded;
     return null;
   }
@@ -386,7 +402,7 @@ export async function getServerProjectById(id: string): Promise<Project | null> 
     const raw = await fs.readFile(path.join(WRITABLE_PROJECTS_DIR, `${id}.json`), 'utf-8');
     const p = JSON.parse(raw) as Project;
     if (p && p.id) {
-      projectsMemoryCache.set(p.id, p);
+      projectsMemoryCache.set(p.id, normalizeProject(p));
       return p;
     }
   } catch {}
@@ -396,7 +412,7 @@ export async function getServerProjectById(id: string): Promise<Project | null> 
     const raw = await fs.readFile(path.join(STATIC_PROJECTS_DIR, `${id}.json`), 'utf-8');
     const p = JSON.parse(raw) as Project;
     if (p && p.id) {
-      projectsMemoryCache.set(p.id, p);
+      projectsMemoryCache.set(p.id, normalizeProject(p));
       return p;
     }
   } catch {}
@@ -447,8 +463,10 @@ export async function getServerProjectByShareToken(token: string): Promise<Proje
 export async function saveServerProject(project: Project): Promise<Project> {
   await initServerStorage();
 
+  // base64 이미지는 가능하면 Storage 로 옮겨 JSON 크기를 줄인다 (저장소 미설정 시 그대로 유지)
+  const { value: externalized } = await externalizeDataUrls(project);
   const updatedProject = {
-    ...project,
+    ...externalized,
     updatedAt: new Date().toISOString(),
   };
 

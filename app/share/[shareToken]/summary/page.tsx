@@ -44,7 +44,7 @@ export default function ClientSummaryPage() {
       const repo = getProjectRepository();
       const [proj, profile] = await Promise.all([
         repo.getProjectByShareToken(shareToken),
-        repo.getStudioProfile(),
+        repo.getStudioProfile(shareToken),
       ]);
       if (!proj) {
         setError('유효하지 않거나 만료된 공유 링크입니다.');

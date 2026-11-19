@@ -65,6 +65,7 @@ export interface StudioProfile {
 
 export interface Company {
   id: string;
+  ownerId?: string; // 소유 디자이너 계정 id (서버가 부여)
   name: string;
   contactPerson: string;
   email?: string;

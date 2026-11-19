@@ -11,7 +11,7 @@ import { VersionComparisonModal } from '@/components/shared/version-comparison-m
 import { ConfirmationModal } from '@/components/shared/confirmation-modal';
 import { Project, Concept, PinComment, RevisionStatus, ProjectStatus, DesignItem } from '@/types';
 import { getProjectRepository } from '@/lib/repositories';
-import { compressImage } from '@/lib/utils/image-compression';
+import { compressAndUpload } from '@/lib/utils/image-upload';
 import {
   formatDateKR,
   formatDateTimeKR,
@@ -267,7 +267,7 @@ export default function ProjectDetailPage() {
       for (let i = 0; i < imageFiles.length; i++) {
         setBatchProgress({ current: i + 1, total: imageFiles.length });
         const file = imageFiles[i];
-        const compressed = await compressImage(file, 1600, 1600, 0.82);
+        const compressed = await compressAndUpload(file, 1600, 1600, 0.82);
         batchConcepts.push({
           itemId: batchTargetItemId || (project.designItems?.[0]?.id ?? ''),
           thumbnailUrl: compressed,
@@ -1980,7 +1980,7 @@ export default function ProjectDetailPage() {
                       const file = e.target.files?.[0];
                       if (!file) return;
                       try {
-                        const compressed = await compressImage(file, 1600, 1600, 0.82);
+                        const compressed = await compressAndUpload(file, 1600, 1600, 0.82);
                         setNewVersionImageUrl(compressed);
                         toast.success('시안 이미지를 성공적으로 불러왔습니다.');
                       } catch {

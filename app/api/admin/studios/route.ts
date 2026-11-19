@@ -15,12 +15,7 @@ export async function GET(req: NextRequest) {
 
     // Compute project counts for each studio
     const studioList = users.map((u) => {
-      const userProjects = projects.filter(
-        (p) =>
-          p.ownerId === u.id ||
-          (p.companyName && u.studioName && p.companyName.toLowerCase().includes(u.studioName.toLowerCase())) ||
-          (u.email && u.email.includes('knit') && p.shareToken === 'share-2vsh74rp')
-      );
+      const userProjects = projects.filter((p) => p.ownerId === u.id);
 
       return {
         id: u.id,

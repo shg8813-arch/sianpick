@@ -10,7 +10,7 @@ import { ConfirmationModal } from '@/components/shared/confirmation-modal';
 import { Project, Company, StudioProfile } from '@/types';
 import { getProjectRepository } from '@/lib/repositories';
 import { STUDIO_ATELIER_LOGO_SVG } from '@/lib/demo/sample-data';
-import { compressImage } from '@/lib/utils/image-compression';
+import { compressAndUpload } from '@/lib/utils/image-upload';
 import {
   Plus,
   Search,
@@ -202,7 +202,7 @@ export default function DashboardPage() {
       return;
     }
     try {
-      const compressed = await compressImage(file, 800, 800, 0.85);
+      const compressed = await compressAndUpload(file, 800, 800, 0.85);
       setStudioLogoUrl(compressed);
       toast.success('로고 이미지가 등록되었습니다. 저장을 눌러 완료하세요.');
     } catch {

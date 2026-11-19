@@ -58,7 +58,7 @@ export default function ClientSharePage() {
       const repo = getProjectRepository();
       const [proj, profile] = await Promise.all([
         repo.getProjectByShareToken(shareToken),
-        repo.getStudioProfile(),
+        repo.getStudioProfile(shareToken),
       ]);
 
       if (!proj) {

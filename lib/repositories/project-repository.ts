@@ -155,7 +155,8 @@ export interface IProjectRepository {
   addRevisionCount(projectId: string, amount: number): Promise<number>;
 
   // Studio Profile (디자인 업체 로고 및 견적 공급자 정보 전역 관리)
-  getStudioProfile(): Promise<StudioProfile>;
+  /** shareToken 을 주면 해당 프로젝트 소유 스튜디오의 프로필(고객 화면용), 없으면 로그인한 본인 스튜디오 */
+  getStudioProfile(shareToken?: string): Promise<StudioProfile>;
   updateStudioProfile(updates: Partial<StudioProfile>): Promise<StudioProfile>;
 
   // Demo reset

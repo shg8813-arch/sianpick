@@ -362,8 +362,8 @@ export class SupabaseProjectRepository implements IProjectRepository {
     };
   }
 
-  async getStudioProfile(): Promise<StudioProfile> {
-    return this.fallbackRepo.getStudioProfile();
+  async getStudioProfile(shareToken?: string): Promise<StudioProfile> {
+    return this.fallbackRepo.getStudioProfile(shareToken);
   }
 
   async updateStudioProfile(updates: Partial<StudioProfile>): Promise<StudioProfile> {

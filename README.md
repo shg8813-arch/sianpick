@@ -70,3 +70,11 @@ npm run start
 - 비밀번호는 scrypt 해시로 저장되며, 비밀번호 재설정은 관리자만 수행합니다 (관리자 페이지).
 - 디자이너/관리자 API는 로그인 세션(쿠키)이 필요합니다. 고객은 공유 링크 토큰으로 선택·댓글·수정요청만 반영할 수 있습니다.
 - Supabase 사용 시 `supabase/migrations/20261119000000_server_documents.sql`을 먼저 실행하세요 (RLS 활성, 서버 키로만 접근).
+
+### 데이터 격리 · 이미지 저장
+
+- 프로젝트·업체·스튜디오 프로필은 **소유 디자이너별로 격리**됩니다. 다른 계정의 데이터는 조회·수정·삭제할 수 없고(404/403), 공유 토큰은 전역에서 고유해야 합니다. 관리자는 전체를 볼 수 있습니다.
+- 소유자 개념 이전의 기존 데이터는 로드 시 자동 보정됩니다: `ownerId` 없음 → `knitfilm-designer`, 샘플(`demo-designer-id`) → `demo-designer`.
+- Supabase 설정 시 업로드 이미지는 공개 버킷 `sianpick-uploads`에 저장되고 JSON에는 URL만 남습니다. 서버는 저장 시 base64 이미지(PNG/JPEG/WebP/GIF)를 자동으로 Storage로 옮깁니다. SVG는 보안상 data URL로 유지됩니다.
+- 기존 데이터의 base64 이미지는 관리자 로그인 후 `POST /api/admin/migrate-images` 한 번으로 일괄 이전할 수 있습니다 (재실행 안전).
+- 적용할 SQL: `20261119000000_server_documents.sql`, `20261119000100_storage_bucket.sql`

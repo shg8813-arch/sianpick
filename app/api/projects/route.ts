@@ -1,10 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerProjects, getServerProjectById, saveServerProject } from '@/lib/server/storage';
 import { requireSession, getSession } from '@/lib/server/security';
+import { canAccessProject } from '@/lib/server/access';
 import { mergeClientChanges } from '@/lib/server/client-merge';
 import { Project } from '@/types';
 
 export const dynamic = 'force-dynamic';
+
+/** 다른 프로젝트가 이미 쓰는 공유 토큰인지 (토큰 탈취/충돌 방지) */
+function isTokenTaken(all: Project[], token: string | undefined, selfId: string): boolean {
+  return !!token && all.some((p) => p.id !== selfId && p.shareToken === token);
+}
 
 /** 프로젝트 전체 목록은 로그인한 디자이너/관리자만 */
 export async function GET(req: NextRequest) {
@@ -14,7 +20,7 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const companyId = searchParams.get('companyId');
 
-    const projects = await getServerProjects();
+    const projects = (await getServerProjects()).filter((p) => canAccessProject(guard, p));
     if (companyId) {
       return NextResponse.json({
         success: true,
@@ -53,10 +59,14 @@ export async function POST(req: NextRequest) {
 
       for (const lp of localProjects) {
         if (!lp || !lp.id) continue;
-        if (!currentMap.has(lp.id)) {
-          await saveServerProject(lp);
+        const existing = currentMap.get(lp.id);
+        if (!existing) {
+          // 새 프로젝트: 소유자는 항상 로그인한 계정, 공유 토큰은 전역 고유해야 함
+          if (isTokenTaken(currentProjects, lp.shareToken, lp.id)) continue;
+          await saveServerProject({ ...lp, ownerId: session.uid });
         } else {
-          const existing = currentMap.get(lp.id)!;
+          if (!canAccessProject(session, existing)) continue; // 타인 소유 프로젝트는 무시
+          if (isTokenTaken(currentProjects, lp.shareToken, lp.id)) continue;
           // If local project is customized, always save
           const isCustomized =
             lp.title !== existing.title ||
@@ -68,12 +78,12 @@ export async function POST(req: NextRequest) {
           const serverTime = new Date(existing.updatedAt || existing.createdAt || 0).getTime();
 
           if (isCustomized || localTime >= serverTime) {
-            await saveServerProject(lp);
+            await saveServerProject({ ...lp, ownerId: existing.ownerId });
           }
         }
       }
 
-      const merged = await getServerProjects();
+      const merged = (await getServerProjects()).filter((p) => canAccessProject(session, p));
       return NextResponse.json({ success: true, projects: merged });
     }
 
@@ -92,7 +102,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, project: saved });
     }
 
-    const saved = await saveServerProject(project);
+    const all = await getServerProjects();
+    const existing = all.find((p) => p.id === project.id);
+    if (existing && !canAccessProject(session, existing)) {
+      return NextResponse.json({ success: false, error: '이 프로젝트에 대한 권한이 없습니다.' }, { status: 403 });
+    }
+    if (isTokenTaken(all, project.shareToken, project.id)) {
+      return NextResponse.json({ success: false, error: '이미 사용 중인 공유 토큰입니다.' }, { status: 409 });
+    }
+    const saved = await saveServerProject({ ...project, ownerId: existing ? existing.ownerId : session.uid });
     return NextResponse.json({ success: true, project: saved });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
