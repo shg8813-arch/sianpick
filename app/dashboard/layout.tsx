@@ -22,6 +22,14 @@ export default function DashboardLayout({
       router.replace(redirectUrl);
     } else {
       setIsAuthorized(true);
+      // 보안 강화 이전에 로그인해 서버 세션(쿠키)이 없는 경우 재로그인 유도
+      authService.verifyServerSession().then((state) => {
+        if (state === 'invalid') {
+          authService.logout();
+          toast.error('보안 강화로 세션이 만료되었습니다. 다시 로그인해주세요.');
+          router.replace(`/login?redirect=${encodeURIComponent(pathname || '/dashboard')}`);
+        }
+      });
     }
   }, [pathname, router]);
 

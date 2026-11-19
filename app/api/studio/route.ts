@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerStudioProfile, saveServerStudioProfile } from '@/lib/server/storage';
+import { requireSession } from '@/lib/server/security';
 import { StudioProfile } from '@/types';
 
 export const dynamic = 'force-dynamic';
@@ -14,6 +15,8 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const guard = requireSession(req);
+  if (guard instanceof NextResponse) return guard;
   try {
     const body = await req.json();
     const current = await getServerStudioProfile();

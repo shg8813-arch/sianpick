@@ -1,5 +1,6 @@
 import fs from 'fs/promises';
 import path from 'path';
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { Project, Company, StudioProfile } from '@/types';
 import {
   INITIAL_DEMO_PROJECT,
@@ -81,6 +82,58 @@ const WRITABLE_DATA_DIR = IS_SERVERLESS
   : path.join(process.cwd(), 'data');
 const WRITABLE_PROJECTS_DIR = path.join(WRITABLE_DATA_DIR, 'projects');
 
+// ---------------------------------------------------------------------------
+// 영속 저장소: NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY 가 있으면
+// Supabase(kv_documents 테이블)에 저장한다. 없으면 파일(/tmp 또는 ./data)로 동작한다.
+// service_role 키는 서버 코드에서만 사용한다 (NEXT_PUBLIC 접두어 금지).
+// ---------------------------------------------------------------------------
+const DOC_TABLE = 'kv_documents';
+let dbClient: SupabaseClient | null | undefined;
+
+function getDb(): SupabaseClient | null {
+  if (dbClient !== undefined) return dbClient;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  dbClient =
+    url && key && !url.includes('placeholder') && url !== 'https://your-project.supabase.co'
+      ? createClient(url, key, {
+          auth: { persistSession: false, autoRefreshToken: false },
+          // Next.js 가 fetch 응답을 데이터 캐시에 저장해 오래된 값이 반환되는 것을 방지
+          global: { fetch: (input, init) => fetch(input, { ...init, cache: 'no-store' }) },
+        })
+      : null;
+  return dbClient;
+}
+
+export function isDurableStorage(): boolean {
+  return getDb() !== null;
+}
+
+async function dbGet<T>(key: string): Promise<T | undefined> {
+  const db = getDb();
+  if (!db) return undefined;
+  const { data, error } = await db.from(DOC_TABLE).select('value').eq('key', key).limit(1);
+  if (error) throw new Error(`[Storage] DB read failed (${key}): ${error.message}`);
+  return data && data.length > 0 ? (data[0].value as T) : undefined;
+}
+
+async function dbSet(key: string, value: unknown): Promise<void> {
+  const db = getDb();
+  if (!db) return;
+  const { error } = await db
+    .from(DOC_TABLE)
+    .upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+  if (error) throw new Error(`[Storage] DB write failed (${key}): ${error.message}`);
+}
+
+async function dbListByPrefix<T>(prefix: string): Promise<T[]> {
+  const db = getDb();
+  if (!db) return [];
+  const { data, error } = await db.from(DOC_TABLE).select('value').like('key', `${prefix}%`);
+  if (error) throw new Error(`[Storage] DB list failed (${prefix}): ${error.message}`);
+  return (data || []).map((r: any) => r.value as T);
+}
+
 // In-memory caches for fast responses and zero-crash fallback
 let isInitialized = false;
 let usersMemoryCache: ServerUserAccount[] | null = null;
@@ -102,6 +155,10 @@ async function ensureDir(dirPath: string): Promise<void> {
 }
 
 async function atomicWriteJson(relativePath: string, data: any): Promise<void> {
+  if (getDb()) {
+    await dbSet(relativePath.split(path.sep).join('/'), data);
+    return;
+  }
   try {
     const filePath = path.join(WRITABLE_DATA_DIR, relativePath);
     await ensureDir(path.dirname(filePath));
@@ -115,6 +172,11 @@ async function atomicWriteJson(relativePath: string, data: any): Promise<void> {
 }
 
 async function readJsonFile<T>(relativePath: string, fallback: T): Promise<T> {
+  if (getDb()) {
+    const stored = await dbGet<T>(relativePath);
+    if (stored !== undefined && stored !== null) return stored;
+    // DB 가 비어 있으면 아래 번들 seed 데이터를 사용 (이후 저장 시 DB 에 기록됨)
+  }
   // 1. Try writable dir (/tmp/sianpick_data)
   try {
     const writablePath = path.join(WRITABLE_DATA_DIR, relativePath);
@@ -192,9 +254,27 @@ function sanitizeUsers(list: any[]): ServerUserAccount[] {
   return result;
 }
 
+type StoredProject = Project & { __deleted?: boolean };
+
+/** 번들 seed + DB 를 합쳐 최신본 기준으로 반환 (DB 모드는 인스턴스 간 캐시 불일치를 피하려고 항상 새로 읽음) */
+async function loadProjectsDbMode(): Promise<Map<string, Project>> {
+  const map = new Map<string, Project>();
+  for (const p of Array.from(projectsMemoryCache.values())) map.set(p.id, p);
+  const rows = await dbListByPrefix<StoredProject>('projects/');
+  for (const row of rows) {
+    if (!row || !row.id) continue;
+    if (row.__deleted) {
+      map.delete(row.id);
+      continue;
+    }
+    if (isNewer(row, map.get(row.id))) map.set(row.id, row);
+  }
+  return map;
+}
+
 // User Accounts
 export async function getServerUsers(): Promise<ServerUserAccount[]> {
-  if (usersMemoryCache && usersMemoryCache.length > 0) {
+  if (!getDb() && usersMemoryCache && usersMemoryCache.length > 0) {
     return usersMemoryCache;
   }
   await initServerStorage();
@@ -219,7 +299,7 @@ export async function saveServerUsers(users: ServerUserAccount[]): Promise<void>
 
 // Companies
 export async function getServerCompanies(): Promise<Company[]> {
-  if (companiesMemoryCache !== null) {
+  if (!getDb() && companiesMemoryCache !== null) {
     return companiesMemoryCache;
   }
   await initServerStorage();
@@ -242,7 +322,7 @@ export async function saveServerCompanies(companies: Company[]): Promise<void> {
 
 // Studio Profile
 export async function getServerStudioProfile(): Promise<StudioProfile> {
-  if (studioMemoryCache) {
+  if (!getDb() && studioMemoryCache) {
     return studioMemoryCache;
   }
   await initServerStorage();
@@ -267,6 +347,15 @@ export async function saveServerStudioProfile(profile: StudioProfile): Promise<v
 export async function getServerProjects(): Promise<Project[]> {
   await initServerStorage();
 
+  if (getDb()) {
+    const map = await loadProjectsDbMode();
+    if (map.size > 0) {
+      return Array.from(map.values()).sort(
+        (a, b) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime()
+      );
+    }
+  }
+
   if (projectsMemoryCache.size > 0) {
     return Array.from(projectsMemoryCache.values()).sort(
       (a, b) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime()
@@ -278,6 +367,15 @@ export async function getServerProjects(): Promise<Project[]> {
 
 export async function getServerProjectById(id: string): Promise<Project | null> {
   await initServerStorage();
+
+  if (getDb()) {
+    const row = await dbGet<StoredProject>(`projects/${id}.json`);
+    if (row?.__deleted) return null;
+    const seeded = projectsMemoryCache.get(id);
+    if (row && row.id) return isNewer(row, seeded) ? row : seeded!;
+    if (seeded) return seeded;
+    return null;
+  }
 
   if (projectsMemoryCache.has(id)) {
     return projectsMemoryCache.get(id)!;
@@ -309,6 +407,21 @@ export async function getServerProjectById(id: string): Promise<Project | null> 
 
 export async function getServerProjectByShareToken(token: string): Promise<Project | null> {
   await initServerStorage();
+
+  if (getDb()) {
+    const map = await loadProjectsDbMode();
+    for (const p of Array.from(map.values())) {
+      if (p.shareToken === token) return p;
+    }
+    // 샘플 토큰 별칭: DB 에 남아 있는(삭제되지 않은) 프로젝트로만 연결한다.
+    const aliasId =
+      token === 'tattoo-noir-sample'
+        ? INITIAL_TATTOO_PROJECT.id
+        : ['urbanforest-sample-2026', 'runofthemill-sample-2026', 'share-urban-sample-01'].includes(token)
+          ? INITIAL_DEMO_PROJECT.id
+          : null;
+    return aliasId ? map.get(aliasId) || null : null;
+  }
 
   for (const p of Array.from(projectsMemoryCache.values())) {
     if (p.shareToken === token) {
@@ -348,6 +461,10 @@ export async function saveServerProject(project: Project): Promise<Project> {
 export async function deleteServerProject(id: string): Promise<void> {
   await initServerStorage();
   projectsMemoryCache.delete(id);
+  if (getDb()) {
+    await dbSet(`projects/${id}.json`, { id, __deleted: true, updatedAt: new Date().toISOString() });
+    return;
+  }
   try {
     await fs.unlink(path.join(WRITABLE_PROJECTS_DIR, `${id}.json`));
   } catch {}
@@ -355,7 +472,7 @@ export async function deleteServerProject(id: string): Promise<void> {
 
 // System Error & Activity Logs for Platform Admin
 export async function getServerErrorLogs(): Promise<SystemErrorLog[]> {
-  if (logsMemoryCache) {
+  if (!getDb() && logsMemoryCache) {
     return logsMemoryCache;
   }
   await initServerStorage();

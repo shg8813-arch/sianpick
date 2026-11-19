@@ -10,6 +10,10 @@ import {
   clearFailures,
   clientKey,
   MIN_PASSWORD_LENGTH,
+  createSessionToken,
+  setSessionCookie,
+  clearSessionCookie,
+  getSession,
 } from '@/lib/server/security';
 import { UserProfile } from '@/types';
 
@@ -22,8 +26,26 @@ function toSafeUser(user: ServerUserAccount): UserProfile {
   return rest as UserProfile;
 }
 
-/** 전체 계정 목록은 관리자만 조회 가능 */
+function withSession(user: ServerUserAccount): NextResponse {
+  const res = NextResponse.json({ success: true, user: toSafeUser(user) });
+  // AUTH_SECRET 이 없으면 쿠키 없이 응답 (클라이언트는 로컬 모드로 동작)
+  const token = createSessionToken(user.id, 'designer');
+  if (token) setSessionCookie(res, token);
+  return res;
+}
+
+/** 현재 로그인 세션 확인 (?me=1) / 전체 계정 목록은 관리자만 조회 가능 */
 export async function GET(req: NextRequest) {
+  if (new URL(req.url).searchParams.get('me') === '1') {
+    const session = getSession(req);
+    if (!session) return NextResponse.json({ success: false, error: '로그인이 필요합니다.' }, { status: 401 });
+    const users = await getServerUsers();
+    const me = users.find((u) => u.id === session.uid);
+    if (!me || me.status === 'suspended') {
+      return NextResponse.json({ success: false, error: '유효하지 않은 세션입니다.' }, { status: 401 });
+    }
+    return NextResponse.json({ success: true, user: toSafeUser(me) });
+  }
   const guard = requireAdmin(req);
   if (guard instanceof NextResponse) return guard;
   try {
@@ -96,7 +118,14 @@ export async function POST(req: NextRequest) {
         await saveServerUsers(users);
       }
 
-      return NextResponse.json({ success: true, user: toSafeUser(user) });
+      return withSession(user);
+    }
+
+    // 로그아웃
+    if (action === 'logout') {
+      const res = NextResponse.json({ success: true });
+      clearSessionCookie(res);
+      return res;
     }
 
     // 아이디 찾기 (이메일 조회)
@@ -210,7 +239,7 @@ export async function POST(req: NextRequest) {
       users.push(newUser);
       await saveServerUsers(users);
 
-      return NextResponse.json({ success: true, user: toSafeUser(newUser) });
+      return withSession(newUser);
     }
 
     // 브라우저에만 저장돼 있던 가입 계정을 서버로 옮기는 용도.

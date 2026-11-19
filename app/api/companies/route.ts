@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerCompanies, saveServerCompanies } from '@/lib/server/storage';
+import { requireSession } from '@/lib/server/security';
 import { Company } from '@/types';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const guard = requireSession(req);
+  if (guard instanceof NextResponse) return guard;
   try {
     const companies = await getServerCompanies();
     return NextResponse.json({ success: true, companies });
@@ -14,6 +17,8 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const guard = requireSession(req);
+  if (guard instanceof NextResponse) return guard;
   try {
     const body = await req.json();
 
@@ -56,6 +61,8 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  const guard = requireSession(req);
+  if (guard instanceof NextResponse) return guard;
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');

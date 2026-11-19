@@ -12,7 +12,8 @@ export async function GET(
     if (!project) {
       return NextResponse.json({ success: false, error: '유효하지 않거나 만료된 공유 링크입니다.' }, { status: 404 });
     }
-    return NextResponse.json({ success: true, project });
+    const { sharePasswordHash, ...publicProject } = project;
+    return NextResponse.json({ success: true, project: publicProject });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }

@@ -57,3 +57,16 @@ npm run build
 npm run start
 ```
 브라우저에서 `http://localhost:3000`으로 접속합니다.
+
+---
+
+## 보안 및 배포 설정
+
+| 환경변수 | 필수 | 설명 |
+|---|---|---|
+| `AUTH_SECRET` | 운영 필수 | 세션 쿠키 서명 키 (16자 이상). 없으면 로그인이 필요한 API가 잠깁니다. `openssl rand -base64 32` |
+| `NEXT_PUBLIC_SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | 운영 권장 | 설정하면 서버 데이터가 Supabase `kv_documents`에 영구 저장됩니다. 미설정 시 파일 저장(Vercel에서는 `/tmp`, 재시작 시 초기화). |
+
+- 비밀번호는 scrypt 해시로 저장되며, 비밀번호 재설정은 관리자만 수행합니다 (관리자 페이지).
+- 디자이너/관리자 API는 로그인 세션(쿠키)이 필요합니다. 고객은 공유 링크 토큰으로 선택·댓글·수정요청만 반영할 수 있습니다.
+- Supabase 사용 시 `supabase/migrations/20261119000000_server_documents.sql`을 먼저 실행하세요 (RLS 활성, 서버 키로만 접근).

@@ -178,3 +178,78 @@ export function recordFailure(key: string): void {
 export function clearFailures(key: string): void {
   attempts.delete(key);
 }
+
+/* ------------------------------------------------------------------ */
+/* 디자이너/관리자 공용 세션 (로그인 시 발급, 30일)                    */
+/* ------------------------------------------------------------------ */
+
+export const SESSION_COOKIE = 'sianpick_session';
+const DESIGNER_TTL_SEC = 60 * 60 * 24 * 30;
+
+export type SessionRole = 'designer' | 'admin';
+export interface Session {
+  uid: string;
+  role: SessionRole;
+}
+
+export function createSessionToken(uid: string, role: SessionRole): string | null {
+  const secret = getSecret();
+  if (!secret) return null;
+  const payload = Buffer.from(
+    JSON.stringify({ uid, role, exp: Math.floor(Date.now() / 1000) + DESIGNER_TTL_SEC })
+  ).toString('base64url');
+  return `${payload}.${sign(payload, secret)}`;
+}
+
+export function verifySessionToken(token?: string | null): Session | null {
+  const secret = getSecret();
+  if (!secret || !token) return null;
+  const [payload, sig] = token.split('.');
+  if (!payload || !sig || !safeEqual(sig, sign(payload, secret))) return null;
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf-8'));
+    if (data.role !== 'designer' && data.role !== 'admin') return null;
+    if (typeof data.uid !== 'string') return null;
+    if (typeof data.exp !== 'number' || data.exp < Math.floor(Date.now() / 1000)) return null;
+    return { uid: data.uid, role: data.role };
+  } catch {
+    return null;
+  }
+}
+
+export function setSessionCookie(res: NextResponse, token: string): void {
+  res.cookies.set(SESSION_COOKIE, token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: '/',
+    maxAge: DESIGNER_TTL_SEC,
+  });
+}
+
+export function clearSessionCookie(res: NextResponse): void {
+  res.cookies.set(SESSION_COOKIE, '', { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 0 });
+}
+
+/** 로그인된 디자이너 또는 관리자 세션 (없으면 null) */
+export function getSession(req: NextRequest): Session | null {
+  const s = verifySessionToken(req.cookies.get(SESSION_COOKIE)?.value);
+  if (s) return s;
+  const a = verifyAdminToken(req.cookies.get(ADMIN_COOKIE)?.value);
+  return a ? { uid: a.uid, role: 'admin' } : null;
+}
+
+/** 디자이너/관리자 전용 API 가드 */
+export function requireSession(req: NextRequest): Session | NextResponse {
+  if (!isAuthConfigured()) {
+    return NextResponse.json(
+      { success: false, error: '서버에 AUTH_SECRET 환경변수가 설정되지 않아 로그인이 필요한 기능이 잠겨 있습니다.' },
+      { status: 503 }
+    );
+  }
+  const session = getSession(req);
+  if (!session) {
+    return NextResponse.json({ success: false, error: '로그인이 필요합니다.' }, { status: 401 });
+  }
+  return session;
+}

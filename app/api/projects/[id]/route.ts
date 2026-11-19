@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerProjectById, saveServerProject, deleteServerProject } from '@/lib/server/storage';
+import { requireSession } from '@/lib/server/security';
 import { Project } from '@/types';
 
 export const dynamic = 'force-dynamic';
@@ -8,6 +9,8 @@ export async function GET(
   req: NextRequest,
   { params }: { params: { id: string } }
 ) {
+  const guard = requireSession(req);
+  if (guard instanceof NextResponse) return guard;
   try {
     const project = await getServerProjectById(params.id);
     if (!project) {
@@ -23,6 +26,8 @@ export async function PUT(
   req: NextRequest,
   { params }: { params: { id: string } }
 ) {
+  const guard = requireSession(req);
+  if (guard instanceof NextResponse) return guard;
   try {
     const existing = await getServerProjectById(params.id);
     if (!existing) {
@@ -48,6 +53,8 @@ export async function DELETE(
   req: NextRequest,
   { params }: { params: { id: string } }
 ) {
+  const guard = requireSession(req);
+  if (guard instanceof NextResponse) return guard;
   try {
     await deleteServerProject(params.id);
     return NextResponse.json({ success: true });

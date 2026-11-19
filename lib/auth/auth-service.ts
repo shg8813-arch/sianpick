@@ -52,6 +52,28 @@ export class AuthService {
   public logout(): void {
     if (typeof window === 'undefined') return;
     localStorage.removeItem(SESSION_KEY);
+    // 서버 세션 쿠키도 삭제
+    fetch('/api/auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'logout' }),
+    }).catch(() => {});
+  }
+
+  /**
+   * 서버 세션(쿠키) 유효성 확인.
+   * 'invalid' = 서버가 로그인 필요라고 응답, 'unknown' = 네트워크 오류·서버 설정 미완료(로컬 모드 유지)
+   */
+  public async verifyServerSession(): Promise<'valid' | 'invalid' | 'unknown'> {
+    if (typeof window === 'undefined') return 'unknown';
+    try {
+      const res = await fetch('/api/auth?me=1', { cache: 'no-store' });
+      if (res.ok) return 'valid';
+      if (res.status === 401) return 'invalid';
+      return 'unknown';
+    } catch {
+      return 'unknown';
+    }
   }
 
   // Get all registered users list
