@@ -30,10 +30,8 @@ export async function GET(req: NextRequest) {
     }
 
     const profile = ownerId ? await getServerStudioProfileFor(ownerId) : null;
-    if (!profile) {
-      return NextResponse.json({ success: false, error: '스튜디오 프로필이 없습니다.' }, { status: 404 });
-    }
-    return NextResponse.json({ success: true, profile });
+    // 아직 프로필이 없는 계정은 오류가 아니라 '없음'으로 응답 (브라우저 콘솔 오류 방지)
+    return NextResponse.json({ success: true, profile: profile ?? null });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }

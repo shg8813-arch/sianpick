@@ -8,7 +8,6 @@ import { ImageViewerModal } from '@/components/shared/image-viewer-modal';
 import { Project, Concept, DesignItem, Selection } from '@/types';
 import { getProjectRepository } from '@/lib/repositories';
 import { formatDateKR, getProjectStatusLabel } from '@/lib/utils/format';
-import { STUDIO_ATELIER_LOGO_SVG } from '@/lib/demo/sample-data';
 import {
   Trophy,
   ArrowLeft,
@@ -51,7 +50,7 @@ export default function ClientSummaryPage() {
         return;
       }
       setProject(proj);
-      setStudioLogo(profile?.logoUrl || proj.companyLogoUrl || STUDIO_ATELIER_LOGO_SVG);
+      setStudioLogo(profile?.logoUrl || proj.companyLogoUrl || null);
       setStudioLogoHeight(profile?.logoHeight || proj.companyLogoHeight || 36);
     } catch {
       setError('데이터를 불러오는 중 오류가 발생했습니다.');

@@ -21,7 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { compressImage } from '@/lib/utils/image-compression';
+import { compressAndUpload } from '@/lib/utils/image-upload';
 
 interface ProjectEstimateEditorProps {
   projectId: string;
@@ -153,7 +153,7 @@ export function ProjectEstimateEditor({
     }
 
     try {
-      const compressed = await compressImage(file, 800, 800, 0.85);
+      const compressed = await compressAndUpload(file, 800, 800, 0.85);
       setSenderLogoUrl(compressed);
       toast.success('견적서 하단 로고가 첨부되었습니다.');
     } catch {

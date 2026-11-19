@@ -5,7 +5,7 @@ import { Modal } from '@/components/shared/modal';
 import { Concept, DesignItem } from '@/types';
 import { UploadCloud, Image as ImageIcon, Sparkles, Loader2, Tag, Link as LinkIcon } from 'lucide-react';
 import { generateBrandMockupSvg } from '@/lib/utils/svg-generator';
-import { compressImage } from '@/lib/utils/image-compression';
+import { compressAndUpload } from '@/lib/utils/image-upload';
 import { toast } from 'sonner';
 
 interface ConceptFormModalProps {
@@ -111,7 +111,7 @@ export function ConceptFormModal({
 
     try {
       setIsCompressing(true);
-      const compressed = await compressImage(file, 1600, 1600, 0.82);
+      const compressed = await compressAndUpload(file, 1600, 1600, 0.82);
       setThumbnailUrl(compressed);
       toast.success('시안 이미지가 성공적으로 불러와졌습니다.');
     } catch {

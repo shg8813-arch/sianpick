@@ -15,7 +15,6 @@ import {
   ProjectEstimate,
   StudioProfile,
 } from '@/types';
-import { INITIAL_DEMO_PROJECT, INITIAL_TATTOO_PROJECT, INITIAL_COMPANIES, INITIAL_CONCEPTS, INITIAL_ESTIMATE, INITIAL_STUDIO_PROFILE } from '@/lib/demo/sample-data';
 import { idbGet, idbSet, idbGetAll } from '@/lib/utils/idb-storage';
 
 const STORAGE_KEY = 'sianpick_projects_store_v8';
@@ -63,6 +62,17 @@ export class DemoProjectRepository implements IProjectRepository {
     return COMPANIES_KEY;
   }
 
+  /** 로그인한 계정 id (서버가 최종적으로 소유자를 로그인 계정으로 고정한다) */
+  private currentUserId(): string {
+    if (typeof window === 'undefined') return 'guest';
+    try {
+      const u = JSON.parse(window.localStorage.getItem('sianpick_current_user_session') || 'null');
+      return u?.id || 'guest';
+    } catch {
+      return 'guest';
+    }
+  }
+
   private getStudioProfileKey(): string {
     if (typeof window === 'undefined') return STUDIO_PROFILE_KEY;
     try {
@@ -90,161 +100,41 @@ export class DemoProjectRepository implements IProjectRepository {
   }
 
   private getStorage(): Project[] {
-    if (typeof window === 'undefined') {
-      return [INITIAL_DEMO_PROJECT];
-    }
+    if (typeof window === 'undefined') return [];
     const currentKey = this.getStorageKey();
     if (this.memoryCache.has(currentKey)) {
       return this.memoryCache.get(currentKey)!;
     }
     try {
-      let raw = window.localStorage.getItem(currentKey);
-      if (!raw) {
-        // If this is a specific user key that doesn't exist yet, seed with their initial sample project
-        if (currentKey !== STORAGE_KEY) {
-          const userStr = window.localStorage.getItem('sianpick_current_user_session');
-          let studioName = 'knitfilm 스튜디오';
-          let designerName = '대표 디자이너';
-          if (userStr) {
-            try {
-              const u = JSON.parse(userStr);
-              if (u.studioName) studioName = u.studioName;
-              if (u.name) designerName = u.name;
-            } catch {}
-          }
-          const userInitialProject: Project = {
-            ...INITIAL_DEMO_PROJECT,
-            id: `proj-${Date.now()}`,
-            title: `${studioName} 첫 시안 프로젝트`,
-            clientName: `${designerName} 고객사`,
-            companyName: `${designerName} 파트너스`,
-            shareToken: `share-${Math.random().toString(36).substring(2, 10)}`,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-          };
-          const userProjects = [userInitialProject];
-          window.localStorage.setItem(currentKey, JSON.stringify(userProjects));
-          return userProjects;
-        }
-
-        // Default legacy migration for demo
-        const prevRaw =
-          window.localStorage.getItem(STORAGE_KEY_V4) ||
-          window.localStorage.getItem(STORAGE_KEY_V3) ||
-          window.localStorage.getItem(STORAGE_KEY_V2) ||
-          window.localStorage.getItem(STORAGE_KEY_V1);
-        let projects: Project[] = [INITIAL_DEMO_PROJECT, INITIAL_TATTOO_PROJECT];
-        if (prevRaw) {
-          try {
-            const list: Project[] = JSON.parse(prevRaw);
-            const userCustomProjects = list.filter(
-              (p) => p.id !== 'demo-project-lumiere' && p.id !== 'demo-project-urbanforest' && p.id !== 'demo-project-runofthemill' && p.id !== 'demo-project-tattoo-noir'
-            );
-            projects = [INITIAL_DEMO_PROJECT, INITIAL_TATTOO_PROJECT, ...userCustomProjects];
-          } catch {
-            // ignore
-          }
-        }
-        projects = projects.map((p) => {
-          const updated = { ...p };
-          const itemCount = updated.designItems?.length || 1;
-          if (p.id === 'demo-project-urbanforest' || p.id === 'demo-project-runofthemill' || p.title.includes('어반 포레스트') || p.title.includes('런오브더밀')) {
-            updated.estimate = updated.estimate || INITIAL_ESTIMATE;
-            updated.feedbackTokensTotal = 5;
-            updated.maxRevisionCount = 9; // 3항목 * 3
-          } else {
-            updated.feedbackTokensTotal = updated.feedbackTokensTotal ?? 5;
-            updated.maxRevisionCount = updated.maxRevisionCount ?? itemCount * 3;
-          }
-          updated.feedbackTokensUsed = updated.feedbackTokensUsed ?? (updated.comments?.filter((c) => c.authorType === 'client').length || 0);
-          return updated;
-        });
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
-        return projects;
-      }
-
-      let projects: Project[] = JSON.parse(raw);
+      const raw = window.localStorage.getItem(currentKey);
+      const parsed: Project[] = raw ? JSON.parse(raw) : [];
       let modified = false;
 
-      // Sanitize legacy "runofthemill" projects in user's localStorage
-      projects = projects.map((p) => {
-        if (p.id === 'demo-project-runofthemill' || p.title.includes('런오브더밀') || p.companyName?.includes('런오브더밀')) {
-          modified = true;
-          return {
-            ...INITIAL_DEMO_PROJECT,
-            title: p.title.includes('런오브더밀') ? p.title.replace(/런오브더밀/g, '어반 포레스트') : INITIAL_DEMO_PROJECT.title,
-            companyName: p.companyName === '런오브더밀' ? '어반 포레스트' : p.companyName,
-          };
-        }
-        return p;
-      });
-
-      // Ensure INITIAL_DEMO_PROJECT and INITIAL_TATTOO_PROJECT are present or updated in demo mode
-      if (currentKey === STORAGE_KEY) {
-        const hasUrbanForest = projects.some(
-          (p) => p.id === 'demo-project-urbanforest' || p.title.includes('어반 포레스트')
-        );
-        if (!hasUrbanForest) {
-          projects.unshift(INITIAL_DEMO_PROJECT);
-          modified = true;
-        }
-
-        const hasTattooProject = projects.some(
-          (p) => p.id === 'demo-project-tattoo-noir' || p.title.includes('느와르 잉크')
-        );
-        if (!hasTattooProject) {
-          projects.push(INITIAL_TATTOO_PROJECT);
-          modified = true;
-        }
-      }
-      
-      // Clean up any previously auto-generated dummy concepts from user-created design items
-      projects = projects.map((p) => {
-        if (p.concepts && p.concepts.some((c) => c.title.includes('비주얼 제안') && c.description?.includes('테스트 시안입니다'))) {
-          modified = true;
-          return {
-            ...p,
-            concepts: p.concepts.filter(
-              (c) => !(c.title.includes('비주얼 제안') && c.description?.includes('테스트 시안입니다'))
-            ),
-          };
-        }
-        return p;
-      });
-
-      // Ensure all projects have token counts and estimate
-      projects = projects.map((p) => {
-        let updated = { ...p };
+      // 누락된 기본값만 채운다 (사용자 데이터를 덮어쓰거나 교체하지 않음)
+      const projects = (Array.isArray(parsed) ? parsed : []).map((p) => {
+        const updated = { ...p };
         const itemCount = updated.designItems?.length || 1;
-        if ((p.id === 'demo-project-urbanforest' || p.id === 'demo-project-runofthemill' || p.title.includes('어반 포레스트') || p.title.includes('런오브더밀')) && !updated.estimate) {
-          updated = { ...updated, estimate: INITIAL_ESTIMATE };
+        if (updated.feedbackTokensTotal === undefined) {
+          updated.feedbackTokensTotal = 5;
           modified = true;
         }
-        if (updated.feedbackTokensTotal === undefined || updated.feedbackTokensTotal === 20 || updated.feedbackTokensTotal === 15) {
-          updated = { ...updated, feedbackTokensTotal: 5 };
-          modified = true;
-        }
-        if (updated.maxRevisionCount === undefined || updated.maxRevisionCount === 3) {
-          updated = { ...updated, maxRevisionCount: itemCount * 3 };
+        if (updated.maxRevisionCount === undefined) {
+          updated.maxRevisionCount = itemCount * 3;
           modified = true;
         }
         if (updated.feedbackTokensUsed === undefined) {
-          const clientCommentCount = updated.comments?.filter((c) => c.authorType === 'client').length || 0;
-          updated = { ...updated, feedbackTokensUsed: clientCommentCount };
+          updated.feedbackTokensUsed = updated.comments?.filter((c) => c.authorType === 'client').length || 0;
           modified = true;
         }
-        if (updated !== p) modified = true;
         return updated;
       });
 
-      if (modified) {
-        this.saveStorage(projects);
-      }
+      if (modified) this.saveStorage(projects);
       this.memoryCache.set(currentKey, projects);
       return projects;
     } catch (e) {
-      console.warn('Failed to read from localStorage, using in-memory demo data', e);
-      return [INITIAL_DEMO_PROJECT];
+      console.warn('Failed to read projects from localStorage', e);
+      return [];
     }
   }
 
@@ -314,30 +204,67 @@ export class DemoProjectRepository implements IProjectRepository {
       }
     }
 
-    // 4. Asynchronously persist to Next.js server storage via API
-    try {
-      fetch('/api/projects', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'sync', projects }),
-      }).catch(() => {});
-    } catch {}
+    // 4. 서버 동기화 (디바운스 + 변경된 프로젝트만 전송 → 무료 플랜 호출량 절감)
+    this.scheduleServerSync(projects);
+  }
+
+  private syncedHashes = new Map<string, string>();
+  private syncTimer: ReturnType<typeof setTimeout> | null = null;
+  private pendingSync: Project[] | null = null;
+  private pagehideBound = false;
+
+  private hashOf(p: Project): string {
+    const str = JSON.stringify(p);
+    let h = 5381;
+    for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0;
+    return `${str.length}:${h}`;
+  }
+
+  private scheduleServerSync(projects: Project[]): void {
+    if (typeof window === 'undefined') return;
+    this.pendingSync = projects;
+    if (!this.pagehideBound) {
+      this.pagehideBound = true;
+      window.addEventListener('pagehide', () => this.flushServerSync());
+    }
+    if (this.syncTimer) clearTimeout(this.syncTimer);
+    this.syncTimer = setTimeout(() => this.flushServerSync(), 1000);
+  }
+
+  private flushServerSync(): void {
+    if (this.syncTimer) {
+      clearTimeout(this.syncTimer);
+      this.syncTimer = null;
+    }
+    const projects = this.pendingSync;
+    this.pendingSync = null;
+    if (!projects) return;
+
+    const changed = projects.filter((p) => this.syncedHashes.get(p.id) !== this.hashOf(p));
+    if (changed.length === 0) return;
+    const hashes = changed.map((p) => [p.id, this.hashOf(p)] as const);
+    const body = JSON.stringify({ action: 'sync', projects: changed });
+    fetch('/api/projects', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body,
+      keepalive: body.length < 60000, // 페이지를 떠나는 중에도 전송 (keepalive 용량 제한 이내일 때)
+    })
+      .then((res) => {
+        if (res.ok) for (const [id, h] of hashes) this.syncedHashes.set(id, h);
+      })
+      .catch(() => {});
   }
 
   private getCompaniesStorage(): Company[] {
-    if (typeof window === 'undefined') {
-      return INITIAL_COMPANIES;
-    }
+    if (typeof window === 'undefined') return [];
     const currentKey = this.getCompaniesKey();
     try {
       const item = window.localStorage.getItem(currentKey);
-      if (item !== null) {
-        const parsed = JSON.parse(item);
-        if (Array.isArray(parsed)) return parsed;
-      }
-      return INITIAL_COMPANIES;
+      const parsed = item ? JSON.parse(item) : [];
+      return Array.isArray(parsed) ? parsed : [];
     } catch {
-      return INITIAL_COMPANIES;
+      return [];
     }
   }
 
@@ -357,8 +284,9 @@ export class DemoProjectRepository implements IProjectRepository {
 
   async resetDemoData(): Promise<void> {
     if (typeof window !== 'undefined') {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify([INITIAL_DEMO_PROJECT]));
-      window.localStorage.setItem(COMPANIES_KEY, JSON.stringify(INITIAL_COMPANIES));
+      window.localStorage.removeItem(this.getStorageKey());
+      window.localStorage.removeItem(this.getCompaniesKey());
+      this.memoryCache.delete(this.getStorageKey());
     }
   }
 
@@ -448,237 +376,57 @@ export class DemoProjectRepository implements IProjectRepository {
     }
   }
 
-  // Comprehensive Local recovery & sync
+  /** 현재 계정의 로컬(브라우저) 데이터를 서버로 다시 동기화한다. */
   async recoverLocalData(): Promise<{
     recoveredProjectsCount: number;
     recoveredCompaniesCount: number;
     recoveredStudioName?: string;
   }> {
-    if (typeof window === 'undefined') return { recoveredProjectsCount: 0, recoveredCompaniesCount: 0 };
-
-    const recoveredProjects: Project[] = [];
-    const recoveredCompanies: Company[] = [];
-    let recoveredStudioProfile: StudioProfile | null = null;
-    let recoveredKnitfilmUser: any = null;
-
-    const tryAddProjects = (items: any) => {
-      if (!items) return;
-      const arr = Array.isArray(items) ? items : [items];
-      for (const p of arr) {
-        if (p && typeof p === 'object' && p.id && (p.title || p.concepts || p.clientName)) {
-          const existingIdx = recoveredProjects.findIndex((rp) => rp.id === p.id);
-          if (existingIdx === -1) {
-            recoveredProjects.push(p);
-          } else {
-            // Keep the one with more concepts or customized title
-            const existing = recoveredProjects[existingIdx];
-            if (
-              (p.concepts?.length || 0) > (existing.concepts?.length || 0) ||
-              (p.companyName && p.companyName.toLowerCase().includes('knit')) ||
-              (p.title && p.title.toLowerCase().includes('knit'))
-            ) {
-              recoveredProjects[existingIdx] = p;
-            }
-          }
-        }
-      }
-    };
-
-    const tryAddCompanies = (items: any) => {
-      if (!items) return;
-      const arr = Array.isArray(items) ? items : [items];
-      for (const c of arr) {
-        if (c && typeof c === 'object' && c.id && c.name) {
-          if (!recoveredCompanies.some((rc) => rc.id === c.id || rc.name === c.name)) {
-            recoveredCompanies.push(c);
-          }
-        }
-      }
-    };
-
-    // 1. Scan ALL localStorage keys across all past versions
+    if (typeof window === 'undefined') {
+      return { recoveredProjectsCount: 0, recoveredCompaniesCount: 0 };
+    }
+    await this.ensureIdbSynced();
+    const projects = this.getStorage();
+    const companies = this.getCompaniesStorage();
     try {
-      for (let i = 0; i < window.localStorage.length; i++) {
-        const k = window.localStorage.key(i);
-        if (!k) continue;
-        const raw = window.localStorage.getItem(k);
-        if (!raw) continue;
-
-        // Check for registered users or user session
-        if (k.includes('user') || k.includes('session') || k.includes('auth')) {
-          try {
-            const parsedUser = JSON.parse(raw);
-            const userArr = Array.isArray(parsedUser) ? parsedUser : [parsedUser];
-            for (const u of userArr) {
-              if (u && (u.studioName || u.email || u.name)) {
-                if (
-                  (u.studioName && u.studioName.toLowerCase().includes('knit')) ||
-                  (u.email && u.email.toLowerCase().includes('knit')) ||
-                  (u.name && u.name.toLowerCase().includes('knit'))
-                ) {
-                  recoveredKnitfilmUser = u;
-                }
-              }
-            }
-            // 업체(Company) 목록 등 계정이 아닌 배열이 섞여 들어가지 않도록 계정 객체만 전송
-            const accountsOnly = Array.isArray(parsedUser)
-              ? parsedUser.filter(
-                  (u: any) => u && typeof u.email === 'string' && u.role === 'designer' && typeof u.passwordHash === 'string'
-                )
-              : [];
-            if (accountsOnly.length > 0) {
-              fetch('/api/auth', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'sync', users: accountsOnly }),
-              }).catch(() => {});
-            }
-          } catch {}
-        }
-
-        // Check for studio profile
-        if (k.includes('studio') || k.includes('profile')) {
-          try {
-            const parsedProfile = JSON.parse(raw);
-            if (parsedProfile && (parsedProfile.studioName || parsedProfile.logoUrl)) {
-              if (parsedProfile.studioName && parsedProfile.studioName.toLowerCase().includes('knit')) {
-                recoveredStudioProfile = parsedProfile;
-              } else if (!recoveredStudioProfile && parsedProfile.studioName && !parsedProfile.studioName.includes('스튜디오 아틀리에')) {
-                recoveredStudioProfile = parsedProfile;
-              }
-            }
-          } catch {}
-        }
-
-        // Check for projects
-        if (k.includes('project') || k.includes('sianpick') || k.includes('store')) {
-          try {
-            const parsed = JSON.parse(raw);
-            tryAddProjects(parsed);
-          } catch {}
-        }
-
-        // Check for companies
-        if (k.includes('compan') || k.includes('sianpick') || k.includes('client')) {
-          try {
-            const parsed = JSON.parse(raw);
-            tryAddCompanies(parsed);
-          } catch {}
-        }
-      }
-    } catch {}
-
-    // 2. Scan IndexedDB
-    try {
-      const allIdb = await idbGetAll<any>();
-      for (const val of allIdb) {
-        tryAddProjects(val);
-        tryAddCompanies(val);
-        if (val && typeof val === 'object' && val.studioName) {
-          if (val.studioName.toLowerCase().includes('knit')) {
-            recoveredStudioProfile = val;
-          }
-        }
-      }
-    } catch {}
-
-    // 3. Fallback check for knitfilm in entire localStorage dump
-    if (!recoveredKnitfilmUser && !recoveredStudioProfile && typeof window !== 'undefined') {
-      try {
-        const allDump = JSON.stringify(window.localStorage);
-        if (allDump.toLowerCase().includes('knitfilm')) {
-          recoveredStudioProfile = {
-            ...INITIAL_STUDIO_PROFILE,
-            studioName: 'knitfilm 스튜디오',
-          };
-        }
-      } catch {}
-    }
-
-    // If knitfilm user was found, restore active user session
-    if (recoveredKnitfilmUser) {
-      const authUser = {
-        id: recoveredKnitfilmUser.id || 'knitfilm-designer',
-        email: recoveredKnitfilmUser.email || 'knitfilm@studio.com',
-        name: recoveredKnitfilmUser.name || 'knitfilm 디자이너',
-        studioName: recoveredKnitfilmUser.studioName || 'knitfilm 스튜디오',
-        role: (recoveredKnitfilmUser.role || 'designer') as 'designer' | 'client' | 'admin',
-        createdAt: recoveredKnitfilmUser.createdAt || new Date().toISOString(),
-      };
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('sianpick_current_user_session', JSON.stringify(authUser));
-      }
-      if (!recoveredStudioProfile) {
-        recoveredStudioProfile = {
-          ...INITIAL_STUDIO_PROFILE,
-          studioName: authUser.studioName,
-          representative: authUser.name,
-          email: authUser.email,
-        };
-      }
-    }
-
-    // 4. Post recovered studio profile to server
-    if (recoveredStudioProfile) {
-      try {
-        await fetch('/api/studio', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(recoveredStudioProfile),
-        });
-        localStorage.setItem(this.getStudioProfileKey(), JSON.stringify(recoveredStudioProfile));
-        localStorage.setItem('sianpick_studio_profile_v1', JSON.stringify(recoveredStudioProfile));
-      } catch {}
-    }
-
-    // 5. Post recovered projects to server API
-    if (recoveredProjects.length > 0) {
-      try {
+      if (projects.length > 0) {
         await fetch('/api/projects', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'sync', projects: recoveredProjects }),
+          body: JSON.stringify({ action: 'sync', projects }),
         });
-      } catch {}
-    }
-
-    // 6. Post recovered companies to server API
-    if (recoveredCompanies.length > 0) {
-      try {
+      }
+      if (companies.length > 0) {
         await fetch('/api/companies', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'sync', companies: recoveredCompanies }),
+          body: JSON.stringify({ action: 'sync', companies }),
         });
-      } catch {}
-    }
-
-    return {
-      recoveredProjectsCount: recoveredProjects.length,
-      recoveredCompaniesCount: recoveredCompanies.length,
-      recoveredStudioName: recoveredStudioProfile?.studioName || recoveredKnitfilmUser?.studioName,
-    };
+      }
+    } catch {}
+    return { recoveredProjectsCount: projects.length, recoveredCompaniesCount: companies.length };
   }
 
   // Projects
-  private hasInitiallySyncedServer = false;
+  private lastProjectsFetch = 0;
 
   async getProjects(): Promise<Project[]> {
     await this.ensureIdbSynced();
 
+    // 짧은 시간 안의 반복 호출(페이지 이동 등)은 서버를 다시 부르지 않는다
+    if (this.lastProjectsFetch && Date.now() - this.lastProjectsFetch < 10_000) {
+      return this.getStorage();
+    }
+
     if (typeof window !== 'undefined') {
       try {
-        // Automatically recover and sync all local data on initial run
-        if (!this.hasInitiallySyncedServer) {
-          this.hasInitiallySyncedServer = true;
-          await this.recoverLocalData();
-        }
-
         const res = await fetch('/api/projects');
         if (res.ok) {
           const data = await res.json();
           if (data.success && Array.isArray(data.projects)) {
             const serverProjects: Project[] = data.projects;
+            this.lastProjectsFetch = Date.now();
+            for (const sp of serverProjects) this.syncedHashes.set(sp.id, this.hashOf(sp));
             const localProjects = this.getStorage();
             const mergedMap = new Map<string, Project>();
             for (const sp of serverProjects) {
@@ -752,12 +500,6 @@ export class DemoProjectRepository implements IProjectRepository {
           }
         }
       } catch {}
-    }
-    if (!proj && id === 'demo-project-tattoo-noir') {
-      proj = projects.find((p) => p.id === 'demo-project-tattoo-noir') || INITIAL_TATTOO_PROJECT;
-    }
-    if (!proj && (id === 'demo-project-urbanforest' || id === 'sample-urban-roasters' || id === 'demo-project-lumiere' || id === 'demo-project-runofthemill')) {
-      proj = projects.find((p) => p.id === 'demo-project-urbanforest' || p.id === 'demo-project-runofthemill' || p.title.includes('어반 포레스트') || p.title.includes('런오브더밀')) || projects[0] || null;
     }
     return proj || null;
   }
@@ -834,21 +576,6 @@ export class DemoProjectRepository implements IProjectRepository {
       return proj;
     }
 
-    // Known project token aliases
-    if (!proj && token === 'share-2vsh74rp') {
-      const allProjects = await this.getProjects();
-      const knitProj = allProjects.find(
-        (p) => p.shareToken === 'share-2vsh74rp' || p.title?.includes('런오브더밀') || p.companyName?.includes('런오브더밀')
-      );
-      if (knitProj) return knitProj;
-    }
-
-    if (!proj && token === 'tattoo-noir-sample') {
-      proj = projects.find((p) => p.shareToken === 'tattoo-noir-sample') || INITIAL_TATTOO_PROJECT;
-    }
-    if (!proj && (token === 'urbanforest-sample-2026' || token === 'runofthemill-sample-2026' || token === 'lumiere-sample-2026' || token === 'share-urban-sample-01')) {
-      proj = projects.find((p) => p.id === 'demo-project-urbanforest' || p.id === 'demo-project-runofthemill' || p.title.includes('어반 포레스트') || p.title.includes('런오브더밀')) || projects[0] || null;
-    }
     return proj || null;
   }
 
@@ -882,7 +609,7 @@ export class DemoProjectRepository implements IProjectRepository {
       id: newId,
       companyId: data.companyId,
       companyName,
-      ownerId: 'demo-designer-id',
+      ownerId: this.currentUserId(),
       title: data.title,
       clientName: data.clientName,
       clientEmail: data.clientEmail,
@@ -1619,106 +1346,55 @@ export class DemoProjectRepository implements IProjectRepository {
 
   // Studio Profile Management (대시보드 메인에서 관리되는 로고 & 견적 공급자 정보)
   async getStudioProfile(shareToken?: string): Promise<StudioProfile> {
-    if (typeof window !== 'undefined') {
-      try {
-        const key = this.getStudioProfileKey();
-        const stored = localStorage.getItem(key) || localStorage.getItem('sianpick_studio_profile_v1');
-        let localProfile: StudioProfile | null = null;
-        if (stored) {
-          try {
-            localProfile = JSON.parse(stored);
-          } catch {}
-        }
+    const blank: StudioProfile = { studioName: '디자인 스튜디오', representative: '', logoHeight: 36 };
+    if (typeof window === 'undefined') return blank;
 
-        const res = await fetch(shareToken ? `/api/studio?token=${encodeURIComponent(shareToken)}` : '/api/studio');
-        if (res.ok) {
-          const data = await res.json();
-          if (data.success && data.profile) {
-            const serverProfile = data.profile;
-            // Smart merge: preserve any custom studio information entered by the user
-            const mergedProfile: StudioProfile = {
-              ...serverProfile,
-              studioName:
-                localProfile?.studioName && !localProfile.studioName.includes('스튜디오 아틀리에')
-                  ? localProfile.studioName
-                  : (serverProfile.studioName || 'knitfilm 스튜디오'),
-              representative:
-                localProfile?.representative && !localProfile.representative.includes('이시안')
-                  ? localProfile.representative
-                  : (serverProfile.representative || '대표 디자이너'),
-              registrationNumber:
-                localProfile?.registrationNumber && localProfile.registrationNumber !== '214-88-12345'
-                  ? localProfile.registrationNumber
-                  : (serverProfile.registrationNumber || ''),
-              contact:
-                localProfile?.contact && localProfile.contact !== '02-543-9801'
-                  ? localProfile.contact
-                  : (serverProfile.contact || ''),
-              email:
-                localProfile?.email && !localProfile.email.includes('studio-atelier')
-                  ? localProfile.email
-                  : (serverProfile.email || 'contact@knitfilm.com'),
-              address:
-                localProfile?.address && !localProfile.address.includes('한남대로')
-                  ? localProfile.address
-                  : (serverProfile.address || ''),
-              bankAccount:
-                localProfile?.bankAccount && !localProfile.bankAccount.includes('기업은행 010-5439-8012')
-                  ? localProfile.bankAccount
-                  : (serverProfile.bankAccount || ''),
-              logoUrl: localProfile?.logoUrl || serverProfile.logoUrl || INITIAL_STUDIO_PROFILE.logoUrl,
-              logoHeight: localProfile?.logoHeight || serverProfile.logoHeight || 36,
-              updatedAt: new Date().toISOString(),
-            };
-
-            localStorage.setItem(key, JSON.stringify(mergedProfile));
-            localStorage.setItem('sianpick_studio_profile_v1', JSON.stringify(mergedProfile));
-
-            // If local had actual registration data not yet on server, persist to server
-            if (
-              (mergedProfile.registrationNumber && !serverProfile.registrationNumber) ||
-              (mergedProfile.studioName.includes('knit') && !serverProfile.studioName.includes('knit'))
-            ) {
-              fetch('/api/studio', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(mergedProfile),
-              }).catch(() => {});
-            }
-
-            return mergedProfile;
+    // 1. 서버(소유 스튜디오별 프로필)가 기준
+    try {
+      const res = await fetch(shareToken ? `/api/studio?token=${encodeURIComponent(shareToken)}` : '/api/studio');
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && data.profile) {
+          if (!shareToken) {
+            try {
+              localStorage.setItem(this.getStudioProfileKey(), JSON.stringify(data.profile));
+            } catch {}
           }
+          return data.profile as StudioProfile;
         }
-      } catch {}
-    }
+      }
+    } catch {}
 
-    if (typeof window === 'undefined') return INITIAL_STUDIO_PROFILE;
+    // 고객 화면은 로컬 캐시를 쓰지 않는다 (다른 스튜디오 정보가 섞이지 않도록)
+    if (shareToken) return blank;
+
+    // 2. 로컬 캐시
     const key = this.getStudioProfileKey();
     try {
-      const stored = localStorage.getItem(key) || localStorage.getItem('sianpick_studio_profile_v1');
-      if (stored) {
-        return JSON.parse(stored);
-      }
-      const userStr = localStorage.getItem('sianpick_current_user_session');
-      let defaultStudioName = 'knitfilm 스튜디오';
-      let defaultRep = '대표 디자이너';
-      if (userStr) {
-        try {
-          const u = JSON.parse(userStr);
-          if (u.studioName) defaultStudioName = u.studioName;
-          if (u.name) defaultRep = u.name;
-        } catch {}
-      }
-      const initialProfile = {
-        ...INITIAL_STUDIO_PROFILE,
-        studioName: defaultStudioName,
-        representative: defaultRep,
-      };
+      const stored = localStorage.getItem(key);
+      if (stored) return JSON.parse(stored) as StudioProfile;
+    } catch {}
+
+    // 3. 로그인 계정 정보로 기본 프로필 생성
+    let studioName = blank.studioName;
+    let representative = '';
+    let email: string | undefined;
+    try {
+      const u = JSON.parse(localStorage.getItem('sianpick_current_user_session') || 'null');
+      if (u?.studioName) studioName = u.studioName;
+      if (u?.name) representative = u.name;
+      if (u?.email) email = u.email;
+    } catch {}
+    const initialProfile: StudioProfile = { ...blank, studioName, representative, email };
+    try {
       localStorage.setItem(key, JSON.stringify(initialProfile));
-      return initialProfile;
-    } catch {
-      return INITIAL_STUDIO_PROFILE;
-    }
+    } catch {}
+    fetch('/api/studio', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(initialProfile),
+    }).catch(() => {});
+    return initialProfile;
   }
 
   async updateStudioProfile(updates: Partial<StudioProfile>): Promise<StudioProfile> {

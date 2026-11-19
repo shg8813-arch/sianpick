@@ -5,7 +5,6 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { Project, Concept, PinComment, Selection, DesignItem } from '@/types';
 import { getProjectRepository } from '@/lib/repositories';
-import { STUDIO_ATELIER_LOGO_SVG } from '@/lib/demo/sample-data';
 import { ClientDesignItemView } from '@/components/concepts/client-design-item-view';
 import { FloatingQuickNavigator } from '@/components/concepts/floating-quick-navigator';
 import { ImageViewerModal } from '@/components/shared/image-viewer-modal';
@@ -66,7 +65,7 @@ export default function ClientSharePage() {
         return;
       }
       setProject(proj);
-      setStudioLogo(profile?.logoUrl || proj.companyLogoUrl || STUDIO_ATELIER_LOGO_SVG);
+      setStudioLogo(profile?.logoUrl || proj.companyLogoUrl || null);
       setStudioLogoHeight(profile?.logoHeight || proj.companyLogoHeight || 36);
     } catch {
       setError('프로젝트 정보를 불러오는 중 오류가 발생했습니다.');

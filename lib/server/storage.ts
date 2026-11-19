@@ -3,11 +3,6 @@ import path from 'path';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { Project, Company, StudioProfile } from '@/types';
 import { externalizeDataUrls } from '@/lib/server/uploads';
-import {
-  INITIAL_DEMO_PROJECT,
-  INITIAL_TATTOO_PROJECT,
-  INITIAL_COMPANIES,
-} from '@/lib/demo/sample-data';
 
 export interface ServerUserAccount {
   id: string;
@@ -30,6 +25,7 @@ export interface SystemErrorLog {
   source?: string;
 }
 
+// users.json 을 읽지 못할 때의 최소 폴백: 최고 관리자 1명 (비밀번호는 로그인 후 반드시 변경)
 const DEFAULT_USERS: ServerUserAccount[] = [
   {
     id: 'master-admin',
@@ -41,28 +37,6 @@ const DEFAULT_USERS: ServerUserAccount[] = [
     createdAt: '2026-01-01T00:00:00.000Z',
     passwordHash:
       'scrypt$0a70e114cf875cc41b01d7b48bddeb85$9709d8611611ba686cb13bfc909f9d4dd37ab4a594f2ad3f28d22ca28363195b',
-  },
-  {
-    id: 'knitfilm-designer',
-    email: 'knitfilm@studio.com',
-    name: 'knitfilm 대표',
-    studioName: 'knitfilm 스튜디오',
-    role: 'designer',
-    status: 'active',
-    createdAt: '2026-10-25T00:00:00.000Z',
-    passwordHash:
-      'scrypt$71f011e697ad93aadde44bf2beeeb85c$e6f59b645c6ffa04a04c5459692a14db2deb61d5ac91a58115224ddf74a71f43',
-  },
-  {
-    id: 'demo-designer',
-    email: 'designer@sianpick.com',
-    name: '대표 디자이너',
-    studioName: '스튜디오 아틀리에',
-    role: 'designer',
-    status: 'active',
-    createdAt: '2026-01-01T00:00:00.000Z',
-    passwordHash:
-      'scrypt$8a0cdad46fec87feb2adbd15153c5ded$c77a71062497ac2fc69a7041391aa61cf86ded09bbcfd26f75fa9bfa4b19aa0b',
   },
 ];
 
@@ -141,19 +115,6 @@ let companiesMemoryCache: Company[] | null = null;
 let logsMemoryCache: SystemErrorLog[] | null = null;
 const projectsMemoryCache = new Map<string, Project>();
 
-// 소유자 개념이 없던 시절의 데이터 보정:
-//  - ownerId 가 없는 프로젝트 = 실사용 계정(knitfilm)의 프로젝트
-//  - 'demo-designer-id' (샘플 데이터 상수) = 데모 계정(demo-designer)
-export const LEGACY_DEFAULT_OWNER = 'knitfilm-designer';
-const LEGACY_SAMPLE_OWNER_ALIAS: Record<string, string> = { 'demo-designer-id': 'demo-designer' };
-
-function normalizeProject<T extends Project>(p: T): T {
-  const raw = p.ownerId as string | undefined;
-  if (!raw) return { ...p, ownerId: LEGACY_DEFAULT_OWNER };
-  const alias = LEGACY_SAMPLE_OWNER_ALIAS[raw];
-  return alias ? { ...p, ownerId: alias } : p;
-}
-
 function isNewer(candidate: Project, current?: Project): boolean {
   if (!current) return true;
   const t = (p: Project) => new Date(p.updatedAt || p.createdAt || 0).getTime();
@@ -223,7 +184,7 @@ export async function initServerStorage(): Promise<void> {
           const raw = await fs.readFile(path.join(STATIC_PROJECTS_DIR, file), 'utf-8');
           const p = JSON.parse(raw) as Project;
           if (p && p.id && isNewer(p, projectsMemoryCache.get(p.id))) {
-            projectsMemoryCache.set(p.id, normalizeProject(p));
+            projectsMemoryCache.set(p.id, p);
           }
         } catch {}
       }
@@ -240,7 +201,7 @@ export async function initServerStorage(): Promise<void> {
             const raw = await fs.readFile(path.join(WRITABLE_PROJECTS_DIR, file), 'utf-8');
             const p = JSON.parse(raw) as Project;
             if (p && p.id && isNewer(p, projectsMemoryCache.get(p.id))) {
-              projectsMemoryCache.set(p.id, normalizeProject(p));
+              projectsMemoryCache.set(p.id, p);
             }
           } catch {}
         }
@@ -279,7 +240,7 @@ async function loadProjectsDbMode(): Promise<Map<string, Project>> {
       map.delete(row.id);
       continue;
     }
-    if (isNewer(row, map.get(row.id))) map.set(row.id, normalizeProject(row));
+    if (isNewer(row, map.get(row.id))) map.set(row.id, row);
   }
   return map;
 }
@@ -316,19 +277,9 @@ export async function getServerCompanies(): Promise<Company[]> {
   }
   await initServerStorage();
 
-  const companies = await readJsonFile<Company[]>('companies.json', INITIAL_COMPANIES);
-  const list = await withCompanyOwners(Array.isArray(companies) ? companies : INITIAL_COMPANIES);
-  companiesMemoryCache = list;
-  return list;
-}
-
-/** ownerId 가 없는 기존 업체는 해당 업체를 참조하는 프로젝트의 소유자를 따른다 (없으면 데모 계정) */
-async function withCompanyOwners(list: Company[]): Promise<Company[]> {
-  if (list.every((c) => c.ownerId)) return list;
-  const projects = await getServerProjects();
-  const ownerByCompany = new Map<string, string>();
-  for (const p of projects) if (p.companyId && !ownerByCompany.has(p.companyId)) ownerByCompany.set(p.companyId, p.ownerId);
-  return list.map((c) => (c.ownerId ? c : { ...c, ownerId: ownerByCompany.get(c.id) || 'demo-designer' }));
+  const companies = await readJsonFile<Company[]>('companies.json', []);
+  companiesMemoryCache = Array.isArray(companies) ? companies : [];
+  return companiesMemoryCache;
 }
 
 export async function saveServerCompanies(companies: Company[]): Promise<void> {
@@ -344,11 +295,7 @@ function studioKey(ownerId: string): string {
 
 export async function getServerStudioProfileFor(ownerId: string): Promise<StudioProfile | null> {
   await initServerStorage();
-  let profile = await readJsonFile<StudioProfile | null>(studioKey(ownerId), null);
-  // 소유자 개념 도입 전의 단일 프로필은 실사용 계정의 것으로 간주
-  if (!profile && ownerId === LEGACY_DEFAULT_OWNER) {
-    profile = await readJsonFile<StudioProfile | null>('studio.json', null);
-  }
+  const profile = await readJsonFile<StudioProfile | null>(studioKey(ownerId), null);
   return profile && profile.studioName ? profile : null;
 }
 
@@ -378,7 +325,7 @@ export async function getServerProjects(): Promise<Project[]> {
     );
   }
 
-  return [normalizeProject(INITIAL_DEMO_PROJECT), normalizeProject(INITIAL_TATTOO_PROJECT)];
+  return [];
 }
 
 export async function getServerProjectById(id: string): Promise<Project | null> {
@@ -388,7 +335,7 @@ export async function getServerProjectById(id: string): Promise<Project | null> 
     const row = await dbGet<StoredProject>(`projects/${id}.json`);
     if (row?.__deleted) return null;
     const seeded = projectsMemoryCache.get(id);
-    if (row && row.id) return normalizeProject(isNewer(row, seeded) ? row : seeded!);
+    if (row && row.id) return isNewer(row, seeded) ? row : seeded!;
     if (seeded) return seeded;
     return null;
   }
@@ -402,7 +349,7 @@ export async function getServerProjectById(id: string): Promise<Project | null> 
     const raw = await fs.readFile(path.join(WRITABLE_PROJECTS_DIR, `${id}.json`), 'utf-8');
     const p = JSON.parse(raw) as Project;
     if (p && p.id) {
-      projectsMemoryCache.set(p.id, normalizeProject(p));
+      projectsMemoryCache.set(p.id, p);
       return p;
     }
   } catch {}
@@ -412,7 +359,7 @@ export async function getServerProjectById(id: string): Promise<Project | null> 
     const raw = await fs.readFile(path.join(STATIC_PROJECTS_DIR, `${id}.json`), 'utf-8');
     const p = JSON.parse(raw) as Project;
     if (p && p.id) {
-      projectsMemoryCache.set(p.id, normalizeProject(p));
+      projectsMemoryCache.set(p.id, p);
       return p;
     }
   } catch {}
@@ -429,14 +376,7 @@ export async function getServerProjectByShareToken(token: string): Promise<Proje
     for (const p of Array.from(map.values())) {
       if (p.shareToken === token) return p;
     }
-    // 샘플 토큰 별칭: DB 에 남아 있는(삭제되지 않은) 프로젝트로만 연결한다.
-    const aliasId =
-      token === 'tattoo-noir-sample'
-        ? INITIAL_TATTOO_PROJECT.id
-        : ['urbanforest-sample-2026', 'runofthemill-sample-2026', 'share-urban-sample-01'].includes(token)
-          ? INITIAL_DEMO_PROJECT.id
-          : null;
-    return aliasId ? map.get(aliasId) || null : null;
+    return null;
   }
 
   for (const p of Array.from(projectsMemoryCache.values())) {
@@ -448,14 +388,6 @@ export async function getServerProjectByShareToken(token: string): Promise<Proje
   const all = await getServerProjects();
   const found = all.find((p) => p.shareToken === token);
   if (found) return found;
-
-  // Fallbacks for sample tokens
-  if (token === 'tattoo-noir-sample') {
-    return all.find((p) => p.id === INITIAL_TATTOO_PROJECT.id || p.shareToken === 'tattoo-noir-sample') || INITIAL_TATTOO_PROJECT;
-  }
-  if (token === 'urbanforest-sample-2026' || token === 'runofthemill-sample-2026' || token === 'share-urban-sample-01') {
-    return all.find((p) => p.id === INITIAL_DEMO_PROJECT.id || p.title.includes('어반 포레스트')) || INITIAL_DEMO_PROJECT;
-  }
 
   return null;
 }

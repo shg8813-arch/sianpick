@@ -9,15 +9,6 @@ export interface StoredUserAccount extends UserProfile {
   passwordHash?: string;
 }
 
-export const DEMO_USER: UserProfile = {
-  id: 'knitfilm-designer',
-  email: 'knitfilm@studio.com',
-  name: 'knitfilm 대표',
-  studioName: 'knitfilm 스튜디오',
-  role: 'designer',
-  createdAt: '2026-10-25T00:00:00.000Z',
-};
-
 export class AuthService {
   private static instance: AuthService;
 
@@ -259,12 +250,6 @@ export class AuthService {
 
     this.setSession(userProfile);
     return userProfile;
-  }
-
-  // Quick Demo Login
-  public loginAsDemo(): UserProfile {
-    this.setSession(DEMO_USER);
-    return DEMO_USER;
   }
 
   // Current User ID for workspace isolation

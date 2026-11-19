@@ -18,15 +18,5 @@
     "status": "active",
     "createdAt": "2026-10-25T00:00:00.000Z",
     "passwordHash": "scrypt$71f011e697ad93aadde44bf2beeeb85c$e6f59b645c6ffa04a04c5459692a14db2deb61d5ac91a58115224ddf74a71f43"
-  },
-  {
-    "id": "demo-designer",
-    "email": "designer@sianpick.com",
-    "name": "대표 디자이너",
-    "studioName": "스튜디오 아틀리에",
-    "role": "designer",
-    "status": "active",
-    "createdAt": "2026-01-01T00:00:00.000Z",
-    "passwordHash": "scrypt$8a0cdad46fec87feb2adbd15153c5ded$c77a71062497ac2fc69a7041391aa61cf86ded09bbcfd26f75fa9bfa4b19aa0b"
   }
 ]

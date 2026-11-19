@@ -9,7 +9,6 @@ import { CompanyFormModal } from '@/components/dashboard/company-form-modal';
 import { ConfirmationModal } from '@/components/shared/confirmation-modal';
 import { Project, Company, StudioProfile } from '@/types';
 import { getProjectRepository } from '@/lib/repositories';
-import { STUDIO_ATELIER_LOGO_SVG } from '@/lib/demo/sample-data';
 import { compressAndUpload } from '@/lib/utils/image-upload';
 import {
   Plus,
@@ -82,8 +81,6 @@ export default function DashboardPage() {
       setFeedbacks(loadedFeedbacks);
 
       const repo = getProjectRepository();
-      // Auto recover local data if needed
-      const rec = await repo.recoverLocalData();
       const activeUser = authService.getCurrentUser();
       if (activeUser) {
         setCurrentUser(activeUser);
@@ -657,16 +654,6 @@ export default function DashboardPage() {
                       >
                         <UploadCloud className="w-3.5 h-3.5 text-blue-600" />
                         <span>로고 이미지 파일 업로드</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setStudioLogoUrl(STUDIO_ATELIER_LOGO_SVG);
-                          toast.success('스튜디오 아틀리에 기본 로고가 적용되었습니다.');
-                        }}
-                        className="px-3.5 py-2 bg-white hover:bg-zinc-100 border border-zinc-200 text-xs font-semibold text-zinc-700 transition-colors"
-                      >
-                        기본 프리셋 로고
                       </button>
                       {studioLogoUrl && (
                         <button

@@ -27,22 +27,9 @@
    - 미선택 항목이 있을 경우 즉시 시안 선택으로 유도.
    - **최종 확정 승인**을 한 곳에서 수행 가능.
 
-5. **DEMO MODE (즉시 실행 & 브라우저 저장)**
-   - Supabase 계정이나 환경변수 설정이 없어도 로컬스토리지 기반으로 즉시 작동합니다.
-   - 초기 샘플 업체(어반 포레스트), 프로젝트, 3개 디자인 항목(로고, 친환경 패키지, 쇼룸 메뉴판)과 각 시안들이 완벽히 세팅되어 있습니다.
-
----
-
-## 데모 체험 링크 안내
-
-- **메인 랜딩 페이지**: `http://localhost:3000/`
-- **디자이너 관리자 대시보드 (업체 관리 & 프로젝트 목록)**: `http://localhost:3000/dashboard`
-- **어반 포레스트 프로젝트 상세 (브랜딩/패키지)**: `http://localhost:3000/dashboard/projects/demo-project-urbanforest`
-- **어반 포레스트 고객 전용 공유 화면**: `http://localhost:3000/share/urbanforest-sample-2026`
-- **느와르 잉크 아틀리에 (타투이스트 전문 샘플)**: `http://localhost:3000/dashboard/projects/demo-project-tattoo-noir`
-- **타투 고객 전용 도안 공유 화면**: `http://localhost:3000/share/tattoo-noir-sample`
-- **타투 고객 선택 도안 모아보기**: `http://localhost:3000/share/tattoo-noir-sample/summary`
-- **타투 시술 견적서 확인**: `http://localhost:3000/share/tattoo-noir-sample/estimate`
+5. **데이터 저장**
+   - 처음 가입한 계정은 **빈 상태**로 시작합니다 (샘플 프로젝트·업체 없음).
+   - 작업 내용은 브라우저(IndexedDB/localStorage)에 즉시 저장되고, 변경분만 서버로 동기화됩니다.
 
 ---
 
@@ -56,7 +43,7 @@ npm run dev
 npm run build
 npm run start
 ```
-브라우저에서 `http://localhost:3000`으로 접속합니다.
+브라우저에서 `http://localhost:3000`으로 접속합니다. 환경변수 없이도 로컬에서 동작합니다 (서버 데이터는 `./data` 파일에 저장).
 
 ---
 
@@ -74,7 +61,28 @@ npm run start
 ### 데이터 격리 · 이미지 저장
 
 - 프로젝트·업체·스튜디오 프로필은 **소유 디자이너별로 격리**됩니다. 다른 계정의 데이터는 조회·수정·삭제할 수 없고(404/403), 공유 토큰은 전역에서 고유해야 합니다. 관리자는 전체를 볼 수 있습니다.
-- 소유자 개념 이전의 기존 데이터는 로드 시 자동 보정됩니다: `ownerId` 없음 → `knitfilm-designer`, 샘플(`demo-designer-id`) → `demo-designer`.
+- 번들 seed 데이터(`data/`)에는 소유자(`ownerId`)가 직접 기록되어 있습니다.
 - Supabase 설정 시 업로드 이미지는 공개 버킷 `sianpick-uploads`에 저장되고 JSON에는 URL만 남습니다. 서버는 저장 시 base64 이미지(PNG/JPEG/WebP/GIF)를 자동으로 Storage로 옮깁니다. SVG는 보안상 data URL로 유지됩니다.
 - 기존 데이터의 base64 이미지는 관리자 로그인 후 `POST /api/admin/migrate-images` 한 번으로 일괄 이전할 수 있습니다 (재실행 안전).
 - 적용할 SQL: `20261119000000_server_documents.sql`, `20261119000100_storage_bucket.sql`
+
+---
+
+## 운영 가이드 (5인 이하 · 무료 플랜 기준)
+
+현재 설정은 **사용자 5명 이하, Vercel Hobby + Supabase Free** 기준으로 맞춰져 있습니다.
+
+| 항목 | 현재 방식 | 비고 |
+|---|---|---|
+| 리전 | `vercel.json`의 `icn1`(서울) | Supabase도 **Seoul(ap-northeast-2)** 로 만들어야 DB 지연이 줄어듭니다. |
+| DB 일시정지 방지 | 하루 1회 크론이 `/api/health` 호출 | Supabase 무료 프로젝트는 7일간 활동이 없으면 일시정지됩니다. |
+| 요청 절감 | 서버 동기화 디바운스(1초) + 변경된 프로젝트만 전송, 목록 조회 10초 캐시 | 함수 호출·대역폭 절감 |
+| 저장 용량 | 이미지는 Storage에 해시 중복제거 저장, JSON에는 URL만 | DB 500MB / Storage 1GB 이내로 충분 |
+| 로그인 시도 제한 | 인스턴스 메모리 기준 | 5인 규모에서는 충분. 확장 시 DB/방화벽 기반으로 교체 |
+| 데이터 격리 | 계정별 소유자 검증 | 관리자는 전체 조회 가능 |
+
+### 사용자가 늘어날 때 (참고)
+- Vercel Pro로 올리면 함수 시간·크론 빈도·팀 협업 제한이 완화됩니다.
+- 로그인 시도 제한을 Supabase 테이블이나 Vercel Firewall(Pro)로 옮기세요.
+- 프로젝트 목록 API에 페이지네이션/요약 응답을 추가하세요 (현재는 전체 조회).
+- 업체·프로젝트 수가 수백 건을 넘으면 `kv_documents`를 정규화된 테이블로 분리하세요.
