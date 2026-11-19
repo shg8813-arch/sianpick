@@ -520,11 +520,17 @@ export class DemoProjectRepository implements IProjectRepository {
                 }
               }
             }
-            if (Array.isArray(parsedUser) && parsedUser.length > 0) {
+            // 업체(Company) 목록 등 계정이 아닌 배열이 섞여 들어가지 않도록 계정 객체만 전송
+            const accountsOnly = Array.isArray(parsedUser)
+              ? parsedUser.filter(
+                  (u: any) => u && typeof u.email === 'string' && u.role === 'designer' && typeof u.passwordHash === 'string'
+                )
+              : [];
+            if (accountsOnly.length > 0) {
               fetch('/api/auth', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'sync', users: parsedUser }),
+                body: JSON.stringify({ action: 'sync', users: accountsOnly }),
               }).catch(() => {});
             }
           } catch {}

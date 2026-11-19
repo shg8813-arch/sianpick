@@ -1,9 +1,12 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { requireAdmin } from '@/lib/server/security';
 import { getServerErrorLogs, getServerProjects, getServerUsers } from '@/lib/server/storage';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const guard = requireAdmin(req);
+  if (guard instanceof NextResponse) return guard;
   try {
     const [logs, projects, users] = await Promise.all([
       getServerErrorLogs(),

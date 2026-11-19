@@ -34,10 +34,7 @@ function StudioLoginForm() {
     studioName: string;
     createdAt: string;
   } | null>(null);
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [isFinding, setIsFinding] = useState(false);
-  const [isResetting, setIsResetting] = useState(false);
 
   // Sign In Handler
   const handleEmailLogin = async (e: React.FormEvent) => {
@@ -95,55 +92,12 @@ function StudioLoginForm() {
       }
 
       setFoundAccount(data.account);
-      toast.success('등록된 스튜디오 계정이 확인되었습니다. 새 비밀번호를 설정할 수 있습니다.');
+      toast.success('등록된 스튜디오 계정이 확인되었습니다.');
     } catch (err: any) {
       toast.error(err.message);
       setFoundAccount(null);
     } finally {
       setIsFinding(false);
-    }
-  };
-
-  // Reset Password Handler
-  const handleResetPassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newPassword || newPassword.length < 4) {
-      toast.error('비밀번호는 최소 4자 이상이어야 합니다.');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      toast.error('비밀번호 확인이 일치하지 않습니다.');
-      return;
-    }
-
-    try {
-      setIsResetting(true);
-      const res = await fetch('/api/auth', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'reset_password',
-          email: foundAccount?.email || findEmail.trim(),
-          newPassword,
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || '비밀번호 재설정에 실패했습니다.');
-      }
-
-      toast.success('비밀번호가 재설정되었습니다. 새 비밀번호로 로그인해주세요.');
-      setEmail(foundAccount?.email || findEmail.trim());
-      setPassword(newPassword);
-      setIsFindModalOpen(false);
-      setFoundAccount(null);
-      setNewPassword('');
-      setConfirmPassword('');
-    } catch (err: any) {
-      toast.error(err.message);
-    } finally {
-      setIsResetting(false);
     }
   };
 
@@ -273,7 +227,7 @@ function StudioLoginForm() {
               /* Step 1: Query Account by Email */
               <form onSubmit={handleFindAccount} className="space-y-4">
                 <p className="text-xs text-zinc-500 leading-relaxed">
-                  스튜디오 등록 시 사용하신 이메일 주소를 입력하시면 계정 등록 여부를 확인하고 비밀번호를 즉시 재설정할 수 있습니다.
+                  스튜디오 등록 시 사용하신 이메일 주소를 입력하시면 계정 등록 여부를 확인할 수 있습니다. 비밀번호 초기화는 보안을 위해 플랫폼 관리자가 처리합니다.
                 </p>
 
                 <div>
@@ -308,8 +262,8 @@ function StudioLoginForm() {
                 </div>
               </form>
             ) : (
-              /* Step 2: Reset Password for Found Account */
-              <form onSubmit={handleResetPassword} className="space-y-4">
+              /* Step 2: 계정 확인 완료 — 비밀번호 초기화는 관리자 전용 */
+              <div className="space-y-4">
                 <div className="p-3 bg-zinc-50 border border-zinc-200 text-xs space-y-1">
                   <div className="flex items-center gap-1.5 font-bold text-zinc-900">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
@@ -322,33 +276,10 @@ function StudioLoginForm() {
                   </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-zinc-900 mb-1">
-                    새 비밀번호 (4자 이상)
-                  </label>
-                  <input
-                    type="password"
-                    required
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="새로운 비밀번호 입력"
-                    className="w-full px-3 py-2 text-xs bg-zinc-50 border border-zinc-200 focus:bg-white focus:outline-none focus:border-zinc-900"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-zinc-900 mb-1">
-                    새 비밀번호 확인
-                  </label>
-                  <input
-                    type="password"
-                    required
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="새로운 비밀번호 다시 입력"
-                    className="w-full px-3 py-2 text-xs bg-zinc-50 border border-zinc-200 focus:bg-white focus:outline-none focus:border-zinc-900"
-                  />
-                </div>
+                <p className="text-xs text-zinc-600 leading-relaxed">
+                  비밀번호를 잊으셨다면 플랫폼 관리자에게 초기화를 요청해주세요. 관리자가 임시 비밀번호를
+                  발급해 드리며, 로그인 후 직접 변경하시기를 권장합니다.
+                </p>
 
                 <div className="flex gap-2 justify-end pt-2">
                   <button
@@ -359,14 +290,18 @@ function StudioLoginForm() {
                     다시 조회
                   </button>
                   <button
-                    type="submit"
-                    disabled={isResetting}
-                    className="px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold disabled:opacity-50"
+                    type="button"
+                    onClick={() => {
+                      setEmail(foundAccount.email);
+                      setIsFindModalOpen(false);
+                      setFoundAccount(null);
+                    }}
+                    className="px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold"
                   >
-                    {isResetting ? '재설정 중...' : '비밀번호 재설정 완료'}
+                    로그인으로 돌아가기
                   </button>
                 </div>
-              </form>
+              </div>
             )}
           </div>
         </div>

@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { requireAdmin } from '@/lib/server/security';
 import { getServerUsers, saveServerUsers, getServerProjects, logServerError } from '@/lib/server/storage';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  const guard = requireAdmin(req);
+  if (guard instanceof NextResponse) return guard;
   try {
     const [users, projects] = await Promise.all([
       getServerUsers(),
@@ -38,6 +41,8 @@ export async function GET() {
 }
 
 export async function PUT(req: NextRequest) {
+  const guard = requireAdmin(req);
+  if (guard instanceof NextResponse) return guard;
   try {
     const body = await req.json();
     const { id, status, role, studioName, name } = body;
@@ -52,10 +57,29 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ success: false, error: '해당 스튜디오 계정을 찾을 수 없습니다.' }, { status: 404 });
     }
 
+    if (status !== undefined && status !== 'active' && status !== 'suspended') {
+      return NextResponse.json({ success: false, error: '잘못된 상태 값입니다.' }, { status: 400 });
+    }
+    if (role !== undefined && role !== 'designer' && role !== 'client' && role !== 'admin') {
+      return NextResponse.json({ success: false, error: '잘못된 권한 값입니다.' }, { status: 400 });
+    }
+
+    // 마지막 관리자를 정지하거나 강등해 관리자 영역이 잠기는 사고 방지
+    const isAdminTarget = users[idx].role === 'admin';
+    const remainingActiveAdmins = users.filter(
+      (u) => u.role === 'admin' && u.status !== 'suspended' && u.id !== id
+    ).length;
+    if (isAdminTarget && remainingActiveAdmins === 0 && (status === 'suspended' || (role && role !== 'admin'))) {
+      return NextResponse.json(
+        { success: false, error: '마지막 활성 관리자 계정은 정지하거나 권한을 낮출 수 없습니다.' },
+        { status: 403 }
+      );
+    }
+
     if (status) users[idx].status = status;
     if (role) users[idx].role = role;
-    if (studioName) users[idx].studioName = studioName;
-    if (name) users[idx].name = name;
+    if (typeof studioName === 'string' && studioName.trim()) users[idx].studioName = studioName.trim();
+    if (typeof name === 'string' && name.trim()) users[idx].name = name.trim();
 
     await saveServerUsers(users);
 
@@ -66,13 +90,16 @@ export async function PUT(req: NextRequest) {
       source: '/api/admin/studios',
     });
 
-    return NextResponse.json({ success: true, studio: users[idx] });
+    const { passwordHash, ...safeStudio } = users[idx];
+    return NextResponse.json({ success: true, studio: safeStudio });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }
 
 export async function DELETE(req: NextRequest) {
+  const guard = requireAdmin(req);
+  if (guard instanceof NextResponse) return guard;
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');

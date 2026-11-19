@@ -101,9 +101,6 @@ export default function AdminLoginPage() {
                   className="w-full pl-9 pr-3.5 py-2.5 text-xs bg-zinc-950 border border-zinc-800 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-rose-500 transition-colors"
                 />
               </div>
-              <p className="text-[11px] text-zinc-500 mt-1">
-                기본 최고 관리자 비밀번호: admin1234
-              </p>
             </div>
 
             <button

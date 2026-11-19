@@ -1,16 +1,34 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerUsers, saveServerUsers, logServerError } from '@/lib/server/storage';
-import { StoredUserAccount } from '@/lib/auth/auth-service';
+import { getServerUsers, saveServerUsers, logServerError, ServerUserAccount } from '@/lib/server/storage';
+import {
+  hashPassword,
+  verifyPassword,
+  generateTempPassword,
+  requireAdmin,
+  isRateLimited,
+  recordFailure,
+  clearFailures,
+  clientKey,
+  MIN_PASSWORD_LENGTH,
+} from '@/lib/server/security';
 import { UserProfile } from '@/types';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function toSafeUser(user: ServerUserAccount): UserProfile {
+  const { passwordHash, ...rest } = user;
+  return rest as UserProfile;
+}
+
+/** 전체 계정 목록은 관리자만 조회 가능 */
+export async function GET(req: NextRequest) {
+  const guard = requireAdmin(req);
+  if (guard instanceof NextResponse) return guard;
   try {
     const users = await getServerUsers();
-    // Return safe user accounts without exposing plain passwords
-    const safeUsers: UserProfile[] = users.map(({ passwordHash, ...rest }) => rest);
-    return NextResponse.json({ success: true, users: safeUsers });
+    return NextResponse.json({ success: true, users: users.map(toSafeUser) });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
@@ -23,11 +41,20 @@ export async function POST(req: NextRequest) {
     const users = await getServerUsers();
 
     if (action === 'login') {
-      const email = (body.email || '').trim().toLowerCase();
-      const password = body.password || '';
+      const email = String(body.email || '').trim().toLowerCase();
+      const password = String(body.password || '');
+      const key = clientKey(req, email);
 
-      const user = users.find((u) => u && u.email && u.email.toLowerCase() === email);
+      if (isRateLimited(key)) {
+        return NextResponse.json(
+          { success: false, error: '로그인 시도가 너무 많습니다. 10분 후 다시 시도해주세요.' },
+          { status: 429 }
+        );
+      }
+
+      const user = users.find((u) => u.email.toLowerCase() === email);
       if (!user) {
+        recordFailure(key);
         await logServerError({
           type: 'auth',
           severity: 'warning',
@@ -47,7 +74,9 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      if (user.passwordHash && user.passwordHash !== password) {
+      const check = verifyPassword(password, user.passwordHash);
+      if (!check.ok) {
+        recordFailure(key);
         await logServerError({
           type: 'auth',
           severity: 'warning',
@@ -60,18 +89,24 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const { passwordHash, ...safeUser } = user;
-      return NextResponse.json({ success: true, user: safeUser });
+      clearFailures(key);
+      if (check.needsRehash) {
+        // 평문으로 저장돼 있던 비밀번호를 해시로 교체
+        user.passwordHash = hashPassword(password);
+        await saveServerUsers(users);
+      }
+
+      return NextResponse.json({ success: true, user: toSafeUser(user) });
     }
 
-    // 아이디 / 비밀번호 찾기 (이메일 조회)
+    // 아이디 찾기 (이메일 조회)
     if (action === 'find_account') {
-      const email = (body.email || '').trim().toLowerCase();
+      const email = String(body.email || '').trim().toLowerCase();
       if (!email) {
         return NextResponse.json({ success: false, error: '이메일을 입력해주세요.' }, { status: 400 });
       }
 
-      const user = users.find((u) => u && u.email && u.email.toLowerCase() === email);
+      const user = users.find((u) => u.email.toLowerCase() === email);
       if (!user) {
         return NextResponse.json(
           { success: false, error: '해당 이메일로 등록된 스튜디오 계정을 찾을 수 없습니다.' },
@@ -91,64 +126,77 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 비밀번호 재설정
+    // 비밀번호 재설정: 이메일 인증 수단이 없으므로 관리자만 수행할 수 있다.
     if (action === 'reset_password') {
-      const email = (body.email || '').trim().toLowerCase();
-      const newPassword = body.newPassword || '';
+      const guard = requireAdmin(req);
+      if (guard instanceof NextResponse) return guard;
 
-      if (!email || !newPassword || newPassword.length < 4) {
+      const email = String(body.email || '').trim().toLowerCase();
+      const requested = typeof body.newPassword === 'string' ? body.newPassword : '';
+      if (!email) {
+        return NextResponse.json({ success: false, error: '이메일이 필요합니다.' }, { status: 400 });
+      }
+      if (requested && requested.length < MIN_PASSWORD_LENGTH) {
         return NextResponse.json(
-          { success: false, error: '유효한 이메일과 4자 이상의 새 비밀번호를 입력해주세요.' },
+          { success: false, error: `비밀번호는 ${MIN_PASSWORD_LENGTH}자 이상이어야 합니다.` },
           { status: 400 }
         );
       }
 
-      const userIndex = users.findIndex((u) => u && u.email && u.email.toLowerCase() === email);
-      if (userIndex === -1) {
+      const target = users.find((u) => u.email.toLowerCase() === email);
+      if (!target) {
         return NextResponse.json(
           { success: false, error: '해당 이메일의 계정을 찾을 수 없습니다.' },
           { status: 404 }
         );
       }
 
-      users[userIndex].passwordHash = newPassword;
+      const newPassword = requested || generateTempPassword();
+      target.passwordHash = hashPassword(newPassword);
       await saveServerUsers(users);
 
       await logServerError({
         type: 'auth',
         severity: 'info',
-        message: `비밀번호 재설정 완료: ${email}`,
+        message: `관리자가 비밀번호를 재설정함: ${email}`,
         source: '/api/auth',
       });
 
       return NextResponse.json({
         success: true,
-        message: '비밀번호가 성공적으로 재설정되었습니다. 새 비밀번호로 로그인해주세요.',
+        // 직접 지정하지 않은 경우에만 임시 비밀번호를 1회 반환
+        tempPassword: requested ? undefined : newPassword,
+        message: '비밀번호가 재설정되었습니다.',
       });
     }
 
     if (action === 'register') {
-      const email = (body.email || '').trim().toLowerCase();
-      const name = (body.name || '').trim();
-      const studioName = (body.studioName || `${name} 디자인 스튜디오`).trim();
-      const password = body.password || '';
+      const email = String(body.email || '').trim().toLowerCase();
+      const name = String(body.name || '').trim();
+      const studioName = String(body.studioName || `${name} 디자인 스튜디오`).trim();
+      const password = String(body.password || '');
 
-      if (!email) {
-        return NextResponse.json({ success: false, error: '이메일을 입력해주세요.' }, { status: 400 });
+      if (!email || !EMAIL_RE.test(email)) {
+        return NextResponse.json({ success: false, error: '올바른 이메일 주소를 입력해주세요.' }, { status: 400 });
       }
       if (!name) {
         return NextResponse.json({ success: false, error: '이름을 입력해주세요.' }, { status: 400 });
       }
+      if (password.length < MIN_PASSWORD_LENGTH) {
+        return NextResponse.json(
+          { success: false, error: `비밀번호는 최소 ${MIN_PASSWORD_LENGTH}자 이상이어야 합니다.` },
+          { status: 400 }
+        );
+      }
 
-      const exists = users.find((u) => u && u.email && u.email.toLowerCase() === email);
-      if (exists) {
+      if (users.some((u) => u.email.toLowerCase() === email)) {
         return NextResponse.json(
           { success: false, error: '이미 등록된 이메일 주소입니다. 로그인해주세요.' },
           { status: 409 }
         );
       }
 
-      const newUser: StoredUserAccount = {
+      const newUser: ServerUserAccount = {
         id: `user-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
         email,
         name,
@@ -156,33 +204,48 @@ export async function POST(req: NextRequest) {
         role: 'designer',
         status: 'active',
         createdAt: new Date().toISOString(),
-        passwordHash: password,
+        passwordHash: hashPassword(password),
       };
 
       users.push(newUser);
       await saveServerUsers(users);
 
-      const { passwordHash, ...safeUser } = newUser;
-      return NextResponse.json({ success: true, user: safeUser });
+      return NextResponse.json({ success: true, user: toSafeUser(newUser) });
     }
 
+    // 브라우저에만 저장돼 있던 가입 계정을 서버로 옮기는 용도.
+    // 권한(role/status)은 절대 클라이언트 값을 신뢰하지 않고, 비밀번호가 없는 항목은 무시한다.
     if (action === 'sync') {
-      const localUsers: StoredUserAccount[] = body.users || [];
+      const localUsers: any[] = Array.isArray(body.users) ? body.users : [];
       let updated = false;
 
       for (const lu of localUsers) {
-        if (lu && lu.email && !users.some((u) => u && u.email && u.email.toLowerCase() === lu.email.toLowerCase())) {
-          users.push(lu);
-          updated = true;
-        }
+        if (!lu || typeof lu.email !== 'string' || typeof lu.name !== 'string') continue;
+        if (lu.role !== 'designer') continue; // 업체(Company) 등 계정이 아닌 객체, 관리자 사칭 차단
+        if (typeof lu.passwordHash !== 'string' || lu.passwordHash.length === 0) continue;
+        const email = lu.email.trim().toLowerCase();
+        if (!EMAIL_RE.test(email)) continue;
+        if (users.some((u) => u.email.toLowerCase() === email)) continue;
+
+        users.push({
+          id: `user-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+          email,
+          name: lu.name.trim().slice(0, 100),
+          studioName: typeof lu.studioName === 'string' ? lu.studioName.trim().slice(0, 100) : undefined,
+          role: 'designer',
+          status: 'active',
+          createdAt: typeof lu.createdAt === 'string' ? lu.createdAt : new Date().toISOString(),
+          passwordHash: hashPassword(lu.passwordHash),
+        });
+        updated = true;
       }
 
       if (updated) {
         await saveServerUsers(users);
       }
 
-      const safeUsers: UserProfile[] = users.map(({ passwordHash, ...rest }) => rest);
-      return NextResponse.json({ success: true, users: safeUsers });
+      // 공개 응답에는 개인정보를 돌려주지 않는다.
+      return NextResponse.json({ success: true, users: [] });
     }
 
     return NextResponse.json({ success: false, error: '잘못된 요청입니다.' }, { status: 400 });

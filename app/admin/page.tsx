@@ -76,6 +76,18 @@ export default function PlatformAdminPage() {
         fetch('/api/admin/logs'),
       ]);
 
+      if (studiosRes.status === 401 || logsRes.status === 401) {
+        localStorage.removeItem('sianpick_admin_session');
+        toast.error('관리자 세션이 만료되었습니다. 다시 로그인해주세요.');
+        router.push('/admin/login');
+        return;
+      }
+      if (studiosRes.status === 503) {
+        const e = await studiosRes.json().catch(() => ({}));
+        toast.error(e.error || '관리자 기능이 서버 설정으로 잠겨 있습니다.');
+        return;
+      }
+
       if (studiosRes.ok) {
         const sData = await studiosRes.json();
         if (sData.success) setStudios(sData.studios || []);
@@ -118,7 +130,13 @@ export default function PlatformAdminPage() {
   };
 
   const handleResetPassword = async (studio: StudioAccount) => {
-    if (!confirm(`${studio.studioName} (${studio.email})의 비밀번호를 기본 '1234'로 재설정하시겠습니까?`)) {
+    const input = window.prompt(
+      `${studio.studioName} (${studio.email})의 새 비밀번호를 입력하세요.\n(8자 이상 / 비워두면 임시 비밀번호가 자동 발급됩니다)`
+    );
+    if (input === null) return;
+    const chosen = input.trim();
+    if (chosen && chosen.length < 8) {
+      toast.error('비밀번호는 8자 이상이어야 합니다.');
       return;
     }
     try {
@@ -128,13 +146,16 @@ export default function PlatformAdminPage() {
         body: JSON.stringify({
           action: 'reset_password',
           email: studio.email,
-          newPassword: '1234',
+          ...(chosen ? { newPassword: chosen } : {}),
         }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error);
 
-      toast.success(`${studio.studioName}의 비밀번호가 1234로 초기화되었습니다.`);
+      if (data.tempPassword) {
+        window.alert(`임시 비밀번호: ${data.tempPassword}\n\n이 창을 닫으면 다시 확인할 수 없습니다. 사용자에게 안전하게 전달하세요.`);
+      }
+      toast.success(`${studio.studioName}의 비밀번호가 재설정되었습니다.`);
     } catch (err: any) {
       toast.error(err.message || '비밀번호 재설정에 실패했습니다.');
     }
@@ -159,6 +180,7 @@ export default function PlatformAdminPage() {
   };
 
   const handleLogout = () => {
+    fetch('/api/admin/auth', { method: 'DELETE' }).catch(() => {});
     localStorage.removeItem('sianpick_admin_session');
     toast.info('관리자 로그아웃되었습니다.');
     router.push('/admin/login');
@@ -369,7 +391,7 @@ export default function PlatformAdminPage() {
                               </button>
                               <button
                                 onClick={() => handleResetPassword(st)}
-                                title="비밀번호 1234로 초기화"
+                                title="비밀번호 재설정"
                                 className="px-2 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[11px] font-semibold transition-colors inline-flex items-center gap-1"
                               >
                                 <RotateCcw className="w-3 h-3" />

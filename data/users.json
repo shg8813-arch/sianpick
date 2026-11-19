@@ -7,7 +7,7 @@
     "role": "admin",
     "status": "active",
     "createdAt": "2026-01-01T00:00:00.000Z",
-    "passwordHash": "admin1234"
+    "passwordHash": "scrypt$0a70e114cf875cc41b01d7b48bddeb85$9709d8611611ba686cb13bfc909f9d4dd37ab4a594f2ad3f28d22ca28363195b"
   },
   {
     "id": "knitfilm-designer",
@@ -17,7 +17,7 @@
     "role": "designer",
     "status": "active",
     "createdAt": "2026-10-25T00:00:00.000Z",
-    "passwordHash": "1234"
+    "passwordHash": "scrypt$71f011e697ad93aadde44bf2beeeb85c$e6f59b645c6ffa04a04c5459692a14db2deb61d5ac91a58115224ddf74a71f43"
   },
   {
     "id": "demo-designer",
@@ -27,6 +27,6 @@
     "role": "designer",
     "status": "active",
     "createdAt": "2026-01-01T00:00:00.000Z",
-    "passwordHash": "1234"
+    "passwordHash": "scrypt$8a0cdad46fec87feb2adbd15153c5ded$c77a71062497ac2fc69a7041391aa61cf86ded09bbcfd26f75fa9bfa4b19aa0b"
   }
 ]

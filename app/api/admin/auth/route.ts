@@ -1,22 +1,47 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerUsers, logServerError } from '@/lib/server/storage';
+import { getServerUsers, saveServerUsers, logServerError } from '@/lib/server/storage';
+import {
+  verifyPassword,
+  hashPassword,
+  createAdminToken,
+  setAdminCookie,
+  clearAdminCookie,
+  isAuthConfigured,
+  isRateLimited,
+  recordFailure,
+  clearFailures,
+  clientKey,
+} from '@/lib/server/security';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(req: NextRequest) {
   try {
+    if (!isAuthConfigured()) {
+      return NextResponse.json(
+        { success: false, error: '서버에 AUTH_SECRET 환경변수가 설정되지 않아 관리자 로그인이 비활성화되어 있습니다.' },
+        { status: 503 }
+      );
+    }
+
     const body = await req.json();
-    const email = (body.email || '').trim().toLowerCase();
-    const password = body.password || '';
+    const email = String(body.email || '').trim().toLowerCase();
+    const password = String(body.password || '');
+    const key = clientKey(req, `admin:${email}`);
+
+    if (isRateLimited(key)) {
+      return NextResponse.json(
+        { success: false, error: '로그인 시도가 너무 많습니다. 10분 후 다시 시도해주세요.' },
+        { status: 429 }
+      );
+    }
 
     const users = await getServerUsers();
-    const adminUser = users.find(
-      (u) =>
-        (u.role === 'admin' || u.email === 'admin@sianpick.com') &&
-        u.email.toLowerCase() === email
-    );
+    // role 이 admin 인 계정만 관리자 (이메일 하드코딩 우회 제거)
+    const adminUser = users.find((u) => u.role === 'admin' && u.email.toLowerCase() === email);
 
     if (!adminUser) {
+      recordFailure(key);
       await logServerError({
         type: 'auth',
         severity: 'warning',
@@ -29,7 +54,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (adminUser.passwordHash && adminUser.passwordHash !== password) {
+    if (adminUser.status === 'suspended') {
+      return NextResponse.json({ success: false, error: '정지된 계정입니다.' }, { status: 403 });
+    }
+
+    const check = verifyPassword(password, adminUser.passwordHash);
+    if (!check.ok) {
+      recordFailure(key);
       await logServerError({
         type: 'auth',
         severity: 'warning',
@@ -42,6 +73,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    clearFailures(key);
+    if (check.needsRehash) {
+      adminUser.passwordHash = hashPassword(password);
+      await saveServerUsers(users);
+    }
+
     await logServerError({
       type: 'auth',
       severity: 'info',
@@ -50,8 +87,17 @@ export async function POST(req: NextRequest) {
     });
 
     const { passwordHash, ...safeAdmin } = adminUser;
-    return NextResponse.json({ success: true, admin: safeAdmin });
+    const res = NextResponse.json({ success: true, admin: safeAdmin });
+    setAdminCookie(res, createAdminToken(adminUser.id)!);
+    return res;
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
+}
+
+/** 로그아웃: 서버 쿠키 삭제 */
+export async function DELETE() {
+  const res = NextResponse.json({ success: true });
+  clearAdminCookie(res);
+  return res;
 }

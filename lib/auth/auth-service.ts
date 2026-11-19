@@ -76,13 +76,8 @@ export class AuthService {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'sync', users: localUsers }),
       });
-      if (res.ok) {
-        const json = await res.json();
-        if (json.success && Array.isArray(json.users)) {
-          // Update cached users
-          localStorage.setItem(REGISTERED_USERS_KEY, JSON.stringify(json.users));
-        }
-      }
+      // 서버는 공개 응답에 계정 목록을 돌려주지 않으므로 로컬 캐시는 덮어쓰지 않는다.
+      await res.text().catch(() => '');
     } catch {}
   }
 
@@ -98,8 +93,8 @@ export class AuthService {
     const studioName = (params.studioName || `${name} 디자인 스튜디오`).trim();
 
     if (!email) throw new Error('이메일을 입력해주세요.');
-    if (!params.password || params.password.length < 4) {
-      throw new Error('비밀번호는 최소 4자 이상이어야 합니다.');
+    if (!params.password || params.password.length < 8) {
+      throw new Error('비밀번호는 최소 8자 이상이어야 합니다.');
     }
     if (!name) throw new Error('디자이너 이름을 입력해주세요.');
 

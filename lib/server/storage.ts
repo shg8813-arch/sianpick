@@ -38,7 +38,8 @@ const DEFAULT_USERS: ServerUserAccount[] = [
     role: 'admin',
     status: 'active',
     createdAt: '2026-01-01T00:00:00.000Z',
-    passwordHash: 'admin1234',
+    passwordHash:
+      'scrypt$0a70e114cf875cc41b01d7b48bddeb85$9709d8611611ba686cb13bfc909f9d4dd37ab4a594f2ad3f28d22ca28363195b',
   },
   {
     id: 'knitfilm-designer',
@@ -48,7 +49,8 @@ const DEFAULT_USERS: ServerUserAccount[] = [
     role: 'designer',
     status: 'active',
     createdAt: '2026-10-25T00:00:00.000Z',
-    passwordHash: '1234',
+    passwordHash:
+      'scrypt$71f011e697ad93aadde44bf2beeeb85c$e6f59b645c6ffa04a04c5459692a14db2deb61d5ac91a58115224ddf74a71f43',
   },
   {
     id: 'demo-designer',
@@ -58,7 +60,8 @@ const DEFAULT_USERS: ServerUserAccount[] = [
     role: 'designer',
     status: 'active',
     createdAt: '2026-01-01T00:00:00.000Z',
-    passwordHash: '1234',
+    passwordHash:
+      'scrypt$8a0cdad46fec87feb2adbd15153c5ded$c77a71062497ac2fc69a7041391aa61cf86ded09bbcfd26f75fa9bfa4b19aa0b',
   },
 ];
 
@@ -85,6 +88,12 @@ let companiesMemoryCache: Company[] | null = null;
 let studioMemoryCache: StudioProfile | null = null;
 let logsMemoryCache: SystemErrorLog[] | null = null;
 const projectsMemoryCache = new Map<string, Project>();
+
+function isNewer(candidate: Project, current?: Project): boolean {
+  if (!current) return true;
+  const t = (p: Project) => new Date(p.updatedAt || p.createdAt || 0).getTime();
+  return t(candidate) >= t(current);
+}
 
 async function ensureDir(dirPath: string): Promise<void> {
   try {
@@ -139,7 +148,7 @@ export async function initServerStorage(): Promise<void> {
         try {
           const raw = await fs.readFile(path.join(STATIC_PROJECTS_DIR, file), 'utf-8');
           const p = JSON.parse(raw) as Project;
-          if (p && p.id) {
+          if (p && p.id && isNewer(p, projectsMemoryCache.get(p.id))) {
             projectsMemoryCache.set(p.id, p);
           }
         } catch {}
@@ -156,7 +165,7 @@ export async function initServerStorage(): Promise<void> {
           try {
             const raw = await fs.readFile(path.join(WRITABLE_PROJECTS_DIR, file), 'utf-8');
             const p = JSON.parse(raw) as Project;
-            if (p && p.id) {
+            if (p && p.id && isNewer(p, projectsMemoryCache.get(p.id))) {
               projectsMemoryCache.set(p.id, p);
             }
           } catch {}
@@ -168,6 +177,21 @@ export async function initServerStorage(): Promise<void> {
   isInitialized = true;
 }
 
+// 계정이 아닌 객체(업체 등)가 섞여 들어간 경우를 걸러낸다.
+const VALID_ROLES = new Set(['designer', 'client', 'admin']);
+function sanitizeUsers(list: any[]): ServerUserAccount[] {
+  const seen = new Set<string>();
+  const result: ServerUserAccount[] = [];
+  for (const u of list) {
+    if (!u || typeof u.email !== 'string' || typeof u.id !== 'string' || !VALID_ROLES.has(u.role)) continue;
+    const key = u.email.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(u as ServerUserAccount);
+  }
+  return result;
+}
+
 // User Accounts
 export async function getServerUsers(): Promise<ServerUserAccount[]> {
   if (usersMemoryCache && usersMemoryCache.length > 0) {
@@ -175,8 +199,9 @@ export async function getServerUsers(): Promise<ServerUserAccount[]> {
   }
   await initServerStorage();
 
-  const users = await readJsonFile<ServerUserAccount[]>('users.json', DEFAULT_USERS);
-  if (Array.isArray(users) && users.length > 0 && users[0]?.email) {
+  const raw = await readJsonFile<any[]>('users.json', DEFAULT_USERS);
+  const users = Array.isArray(raw) ? sanitizeUsers(raw) : [];
+  if (users.length > 0) {
     usersMemoryCache = users;
     return users;
   }
@@ -186,6 +211,7 @@ export async function getServerUsers(): Promise<ServerUserAccount[]> {
 }
 
 export async function saveServerUsers(users: ServerUserAccount[]): Promise<void> {
+  users = sanitizeUsers(users);
   usersMemoryCache = users;
   await initServerStorage();
   await atomicWriteJson('users.json', users);
