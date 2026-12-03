@@ -11,7 +11,8 @@ import { ImageViewerModal } from '@/components/shared/image-viewer-modal';
 import { ConfirmationModal } from '@/components/shared/confirmation-modal';
 import { FinalApprovalModal } from '@/components/revisions/final-approval-modal';
 import { VersionComparisonModal } from '@/components/shared/version-comparison-modal';
-import { getProjectStatusLabel } from '@/lib/utils/format';
+import { getProjectStatusLabel, formatDateTimeKR } from '@/lib/utils/format';
+import { conceptLabel } from '@/lib/utils/concept-label';
 import {
   Layers,
   Trophy,
@@ -19,6 +20,7 @@ import {
   FileText,
   MessageSquare,
   Check,
+  CheckCircle2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -49,11 +51,13 @@ export default function ClientSharePage() {
 
   const [studioLogo, setStudioLogo] = useState<string | null>(null);
   const [studioLogoHeight, setStudioLogoHeight] = useState<number>(36);
+  const [studioName, setStudioName] = useState<string>('');
 
   // Load project
   const loadProject = async () => {
     try {
-      setIsLoading(true);
+      // 처음 열 때만 전체 로딩 화면을 보여 준다 (누를 때마다 화면이 깜빡이며 맨 위로 가지 않게)
+      if (!project) setIsLoading(true);
       const repo = getProjectRepository();
       const [proj, profile] = await Promise.all([
         repo.getProjectByShareToken(shareToken),
@@ -61,14 +65,15 @@ export default function ClientSharePage() {
       ]);
 
       if (!proj) {
-        setError('유효하지 않거나 만료된 공유 링크입니다.');
+        setError('주소가 잘못되었거나 더 이상 쓰지 않는 링크입니다.');
         return;
       }
       setProject(proj);
       setStudioLogo(profile?.logoUrl || proj.companyLogoUrl || null);
       setStudioLogoHeight(profile?.logoHeight || proj.companyLogoHeight || 36);
+      setStudioName(profile?.studioName || '');
     } catch {
-      setError('프로젝트 정보를 불러오는 중 오류가 발생했습니다.');
+      setError('시안을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');
     } finally {
       setIsLoading(false);
     }
@@ -84,7 +89,7 @@ export default function ClientSharePage() {
         <div className="text-center space-y-3 p-8 bg-white shadow-[0_12px_45px_rgba(0,0,0,0.035)]">
           <div className="w-8 h-8 border-2 border-zinc-900 border-t-transparent animate-spin mx-auto" />
           <p className="text-xs font-semibold text-zinc-500 uppercase tracking-widest">
-            시안 데이터를 불러오는 중...
+            시안을 불러오는 중입니다…
           </p>
         </div>
       </div>
@@ -98,8 +103,12 @@ export default function ClientSharePage() {
           <div className="w-12 h-12 bg-zinc-100 text-zinc-800 flex items-center justify-center mx-auto">
             <Lock className="w-6 h-6" />
           </div>
-          <h2 className="text-xl font-bold text-zinc-900">접근할 수 없는 링크입니다</h2>
-          <p className="text-xs text-zinc-500">{error || '프로젝트를 찾을 수 없습니다.'}</p>
+          <h2 className="text-xl font-bold text-zinc-900">링크를 열 수 없습니다</h2>
+          <p className="text-xs text-zinc-500 leading-relaxed">
+            {error || '프로젝트를 찾을 수 없습니다.'}
+            <br />
+            링크 주소가 맞는지 확인하거나, 디자이너에게 링크를 다시 받아 주세요.
+          </p>
           <div className="pt-2">
             <button
               type="button"
@@ -133,8 +142,9 @@ export default function ClientSharePage() {
       const c = concepts.find((x) => x.id === conceptId);
       await repo.updateSelection(project.id, conceptId, 'candidate', undefined, c?.itemId);
       await loadProject();
+      toast.success(`${c ? conceptLabel(c, concepts) : '시안'} 선택 완료. 고칠 점이 있으면 아래에 적어 주세요.`);
     } catch {
-      toast.error('시안 선택 중 오류가 발생했습니다.');
+      toast.error('선택을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
     }
   };
 
@@ -171,9 +181,9 @@ export default function ClientSharePage() {
       const repo = getProjectRepository();
       await repo.cancelItemSelection(project.id, cancelTarget.item.id);
       await loadProject();
-      toast.success('시안 선택이 취소되었습니다. 작성된 피드백이 초기화되고 전체 시안 목록으로 원상복구되었습니다.');
+      toast.success('선택을 취소했습니다. 다시 골라 주세요.');
     } catch {
-      toast.error('선택 취소 처리 중 오류가 발생했습니다.');
+      toast.error('선택 취소를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
     } finally {
       setCancelTarget(null);
     }
@@ -211,7 +221,21 @@ export default function ClientSharePage() {
     await loadProject();
   };
 
-  const selectedItemsCount = selections.length;
+  const approvalItems = designItems
+    .map((item) => {
+      const sel = selections.find((x) => x.itemId === item.id);
+      const c = sel ? concepts.find((x) => x.id === sel.conceptId) : null;
+      if (!c) return null;
+      const versions = c.versions || [];
+      return {
+        itemName: item.name,
+        label: conceptLabel(c, concepts),
+        imageUrl: versions[versions.length - 1]?.imageUrl || c.thumbnailUrl,
+      };
+    })
+    .filter((x): x is { itemName: string; label: string; imageUrl: string } => x !== null);
+  const selectedItemsCount = approvalItems.length;
+  const isAllSelected = designItems.length > 0 && selectedItemsCount === designItems.length;
 
   return (
     <div onContextMenu={(e) => e.preventDefault()} className="min-h-screen flex flex-col bg-[#FBFBFA] pb-24 select-none">
@@ -235,17 +259,15 @@ export default function ClientSharePage() {
                   style={{ height: `${studioLogoHeight}px`, maxHeight: `${studioLogoHeight}px` }}
                 />
               </div>
-            ) : (
-              <div className="h-8 px-3.5 bg-zinc-50 border border-dashed border-zinc-200 text-xs font-semibold text-zinc-400 flex items-center justify-center tracking-wider">
-                디자인 업체 로고 미등록
-              </div>
-            )}
+            ) : studioName ? (
+              <span className="text-sm font-bold text-zinc-900">{studioName}</span>
+            ) : null}
           </div>
 
           {/* Right Status Badge only (견적서확인, 최종후보요약 버튼 삭제됨) */}
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold px-2.5 py-1 bg-zinc-100 text-zinc-800 shadow-sm">
-              {statusInfo.label}
+            <span className={`text-xs font-semibold px-2.5 py-1 ${isApproved ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-zinc-100 text-zinc-800'}`}>
+              {isApproved ? '승인 완료' : project.status === 'revising' ? '수정 진행 중' : '시안 확인 중'}
             </span>
           </div>
         </div>
@@ -288,11 +310,39 @@ export default function ClientSharePage() {
                 className="w-1/2 sm:w-auto px-5 py-3 bg-zinc-200 hover:bg-zinc-300 text-zinc-900 font-bold text-xs tracking-wide shadow-sm border border-zinc-300/80 transition-all flex items-center justify-center gap-2"
               >
                 <Trophy className="w-4 h-4 text-amber-500" />
-                <span>선택시안 ({selectedItemsCount}/{designItems.length})</span>
+                <span>고른 시안 ({selectedItemsCount}/{designItems.length})</span>
               </Link>
             </div>
           </div>
         </div>
+
+        {isApproved ? (
+          <div className="bg-emerald-50 border border-emerald-200 p-5 sm:p-6 space-y-3">
+            <div className="flex items-center gap-2 text-emerald-800">
+              <CheckCircle2 className="w-5 h-5" />
+              <h2 className="text-base font-bold">승인 완료</h2>
+              {project.approvedAt && (
+                <span className="text-xs font-medium text-emerald-700">· {formatDateTimeKR(project.approvedAt)}</span>
+              )}
+            </div>
+            <ul className="space-y-1.5">
+              {approvalItems.map((it, i) => (
+                <li key={i} className="flex items-center gap-3 text-sm text-zinc-800">
+                  <img src={it.imageUrl} alt={it.label} className="w-10 h-10 object-contain bg-white border border-emerald-100" />
+                  <span className="text-zinc-500">{it.itemName}</span>
+                  <strong>{it.label}</strong>
+                </li>
+              ))}
+            </ul>
+            <p className="text-xs text-emerald-900/80">추가로 고칠 점이 생기면 디자이너와 상의해 주세요.</p>
+          </div>
+        ) : (
+          <ol className="grid grid-cols-3 gap-2 text-center text-[11px] sm:text-xs font-semibold text-zinc-600">
+            <li className="bg-white border border-zinc-100 py-2.5 px-1">① 시안 고르기</li>
+            <li className="bg-white border border-zinc-100 py-2.5 px-1">② 수정 요청 (선택)</li>
+            <li className="bg-white border border-zinc-100 py-2.5 px-1">③ 최종 승인</li>
+          </ol>
+        )}
 
         {/* Real-time Floating Quick Navigator & Unified Mobile Bottom Bar */}
         <FloatingQuickNavigator
@@ -301,6 +351,9 @@ export default function ClientSharePage() {
           selections={selections}
           shareToken={shareToken}
           selectedItemsCount={selectedItemsCount}
+          isApproved={isApproved}
+          canApprove={isAllSelected && !isApproved}
+          onApprove={() => setIsApprovalModalOpen(true)}
         />
 
         {/* Section: Design Items Presentation */}
@@ -317,6 +370,8 @@ export default function ClientSharePage() {
               tokensTotal={tokensTotal}
               canRunWorldcup={isProjectWorldcupEnabled && item.worldcupEnabled === true}
               shareToken={shareToken}
+              isApproved={isApproved}
+              onSelectConcept={handleToggleSelect}
               onOpenViewer={handleOpenViewer}
               onRequestCancelSelection={handleRequestCancelSelection}
               onAddComment={handleAddComment}
@@ -325,27 +380,33 @@ export default function ClientSharePage() {
         </div>
 
         {/* Section: Action Banner */}
-        {!isApproved && (
-          <div className="bg-white shadow-[0_12px_45px_rgba(0,0,0,0.035)] p-6 sm:p-9 flex flex-col md:flex-row items-center justify-between gap-6 border border-zinc-100">
+        {!isApproved && designItems.length > 0 && (
+          <div className="bg-white shadow-[0_12px_45px_rgba(0,0,0,0.035)] p-6 sm:p-9 flex flex-col md:flex-row items-center justify-between gap-5 border border-zinc-100">
             <div className="space-y-1 text-center md:text-left">
               <h3 className="text-lg font-bold text-zinc-900">
-                시안 검토 및 피드백 작성을 완료하셨나요?
+                {isAllSelected ? '모두 골랐습니다. 이대로 확정할까요?' : `아직 ${designItems.length - selectedItemsCount}개 항목이 남았습니다`}
               </h3>
               <p className="text-xs sm:text-sm text-zinc-500">
-                항목별로 선택하신 대표 시안들을 모아서 한눈에 확인하거나 프로젝트 최종 승인을 진행할 수 있습니다.
+                {isAllSelected
+                  ? '고칠 점이 있으면 각 시안 아래에서 수정 요청을 보내고, 없으면 최종 승인을 눌러 주세요.'
+                  : '항목마다 마음에 드는 시안을 하나씩 골라 주세요.'}
               </p>
             </div>
+            <button
+              type="button"
+              onClick={() => setIsApprovalModalOpen(true)}
+              disabled={!isAllSelected}
+              className="w-full md:w-auto px-8 py-4 bg-emerald-600 hover:bg-emerald-700 disabled:bg-zinc-200 disabled:text-zinc-400 text-white font-bold text-sm transition-all flex items-center justify-center gap-2"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              <span>최종 승인</span>
+            </button>
+          </div>
+        )}
 
-            {/* 최하단 견적서 확인 버튼 삭제, 선택시안 버튼만 유지 */}
-            <div className="flex items-center justify-center sm:justify-end w-full md:w-auto">
-              <Link
-                href={`/share/${shareToken}/summary`}
-                className="w-full sm:w-auto px-7 py-3.5 bg-zinc-200 hover:bg-zinc-300 text-zinc-900 font-bold text-xs tracking-wide shadow-sm border border-zinc-300/80 transition-all flex items-center justify-center gap-2"
-              >
-                <Trophy className="w-4 h-4 text-amber-500" />
-                <span>선택시안</span>
-              </Link>
-            </div>
+        {designItems.length === 0 && (
+          <div className="bg-white border border-zinc-100 p-10 text-center text-sm text-zinc-500">
+            아직 올라온 시안이 없습니다. 디자이너가 시안을 올리면 이 화면에서 바로 볼 수 있습니다.
           </div>
         )}
       </main>
@@ -359,6 +420,8 @@ export default function ClientSharePage() {
         selections={selections}
         onToggleSelect={handleToggleSelect}
         isClientView={true}
+        allConcepts={concepts}
+        readOnly={isApproved}
       />
 
       {/* Confirmation Modal for Selection Cancellation */}
@@ -367,9 +430,9 @@ export default function ClientSharePage() {
           isOpen={Boolean(cancelTarget)}
           onClose={() => setCancelTarget(null)}
           onConfirm={handleConfirmCancelSelection}
-          title="시안 선택 취소 안내 (피드백 복구 불가)"
-          description={`시안 선택을 취소하면 [${cancelTarget.item.name}]에 작성된 피드백 기록이 모두 초기화(삭제)되며 다시 복구되지 않습니다.\n\n정말 시안 선택을 취소하고 전체 시안 목록으로 원상복구하시겠습니까?`}
-          confirmText="선택 취소 및 피드백 초기화"
+          title="다른 시안으로 바꿀까요?"
+          description={`[${cancelTarget.item.name}] 선택을 취소하고 시안 목록으로 돌아갑니다.\n이 항목에 보낸 수정 요청은 지워지고, 이미 쓴 수정 요청 횟수는 돌아오지 않습니다.`}
+          confirmText="선택 취소하기"
           cancelText="돌아가기"
           isDestructive={true}
         />
@@ -379,7 +442,8 @@ export default function ClientSharePage() {
       <FinalApprovalModal
         isOpen={isApprovalModalOpen}
         onClose={() => setIsApprovalModalOpen(false)}
-        selectedConcept={concepts.find((c) => selections.some((s) => s.conceptId === c.id)) || null}
+        items={approvalItems}
+        unselectedCount={designItems.length - selectedItemsCount}
         onConfirmApprove={handleConfirmFinalApprove}
       />
 

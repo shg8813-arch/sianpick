@@ -1236,6 +1236,7 @@ export class DemoProjectRepository implements IProjectRepository {
     if (!project) throw new Error('프로젝트를 찾을 수 없습니다.');
 
     project.status = 'approved';
+    project.approvedAt = new Date().toISOString();
 
     if (conceptId) {
       const concept = project.concepts?.find((c) => c.id === conceptId);

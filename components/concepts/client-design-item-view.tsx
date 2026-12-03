@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { DesignItem, Concept, PinComment, Selection } from '@/types';
 import { InlineItemFeedback } from './inline-item-feedback';
 import { VersionComparisonModal } from '@/components/shared/version-comparison-modal';
+import { conceptLabel, versionLabel } from '@/lib/utils/concept-label';
 import {
   Trophy,
   Check,
@@ -27,6 +28,8 @@ interface ClientDesignItemViewProps {
   tokensTotal: number;
   canRunWorldcup: boolean;
   shareToken: string;
+  isApproved?: boolean;
+  onSelectConcept: (conceptId: string) => Promise<void> | void;
   onOpenViewer: (itemConcepts: Concept[], initialIndex: number) => void;
   onRequestCancelSelection: (item: DesignItem, candidateConcept: Concept) => void;
   onAddComment: (data: {
@@ -49,12 +52,25 @@ export function ClientDesignItemView({
   tokensTotal,
   canRunWorldcup,
   shareToken,
+  isApproved = false,
+  onSelectConcept,
   onOpenViewer,
   onRequestCancelSelection,
   onAddComment,
 }: ClientDesignItemViewProps) {
   const [viewTab, setViewTab] = useState<'latest' | 'v1' | 'compare'>('latest');
   const [isCompareModalOpen, setIsCompareModalOpen] = useState(false);
+  const [selectingId, setSelectingId] = useState<string | null>(null);
+
+  const handleSelect = async (conceptId: string) => {
+    if (selectingId) return;
+    try {
+      setSelectingId(conceptId);
+      await onSelectConcept(conceptId);
+    } finally {
+      setSelectingId(null);
+    }
+  };
 
   const itemConcepts = concepts.filter((c) => c.itemId === item.id);
   const itemCandidate = selections.find((s) => s.itemId === item.id);
@@ -77,8 +93,8 @@ export function ClientDesignItemView({
               {String(itemIndex + 1).padStart(2, '0')}
             </span>
             <span className="text-zinc-300">/</span>
-            <span className="text-[10px] font-semibold tracking-[0.2em] text-zinc-400 uppercase">
-              DESIGN ITEM
+            <span className="text-[11px] font-semibold text-zinc-400">
+              디자인 항목
             </span>
           </div>
 
@@ -89,7 +105,7 @@ export function ClientDesignItemView({
             {candidateConcept ? (
               <span className="text-xs font-semibold text-emerald-800 bg-emerald-50 px-2.5 py-0.5 shadow-sm inline-flex items-center gap-1 border border-emerald-100">
                 <Check className="w-3.5 h-3.5 text-emerald-600" />
-                선택된 시안: <strong>0{candidateConcept.displayOrder || 1}</strong>
+                선택: <strong>{conceptLabel(candidateConcept, concepts)}</strong>
               </span>
             ) : null}
           </div>
@@ -119,62 +135,72 @@ export function ClientDesignItemView({
         <div className="space-y-2.5">
           {itemConcepts.length === 0 ? (
             <div className="p-6 bg-white shadow-[0_4px_24px_rgba(0,0,0,0.02)] text-center text-xs text-zinc-400">
-              등록된 시안이 없습니다.
+              아직 올라온 시안이 없습니다. 디자이너가 시안을 올리면 여기에 보입니다.
             </div>
           ) : (
             <>
-              {/* 개별 1차시안 문구를 시안 위쪽 하나로 통일 */}
-              <div className="flex items-center justify-between px-0.5 pt-0.5">
-                <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-0.5 bg-zinc-900 text-white text-[11px] font-bold shadow-sm">
-                    1차 시안
-                  </span>
-                  <span className="text-[11px] text-zinc-400 font-mono">
-                    ({itemConcepts.length}개 후보 시안)
-                  </span>
-                </div>
-                <span className="text-[11px] text-zinc-400">
-                  시안 클릭 시 상세 화면으로 이동합니다
+              <div className="flex items-center justify-between gap-2 px-0.5 pt-0.5">
+                <span className="text-sm font-bold text-zinc-900">
+                  시안 {itemConcepts.length}개 중 하나를 골라 주세요
                 </span>
+                <span className="text-[11px] text-zinc-400 shrink-0">이미지를 누르면 크게 보여요</span>
               </div>
 
-              {/* Side-by-Side 3-column Grid (Mobile & Desktop) */}
-              <div className="grid grid-cols-3 gap-2.5 sm:gap-4 lg:gap-6">
+              {/* 모바일: 한 줄에 하나씩 크게 / 태블릿 이상: 2~3열 */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-6">
                 {itemConcepts.map((concept, idx) => (
                   <div
                     key={concept.id}
-                    onClick={() => onOpenViewer(itemConcepts, idx)}
-                    className="group bg-white shadow-[0_4px_20px_rgba(0,0,0,0.03)] hover:shadow-[0_12px_36px_rgba(0,0,0,0.08)] border border-zinc-100 transition-all duration-300 cursor-pointer flex flex-col justify-between overflow-hidden pb-2.5 sm:pb-3.5"
+                    className="group bg-white shadow-[0_4px_20px_rgba(0,0,0,0.04)] border border-zinc-100 flex flex-col overflow-hidden"
                   >
-                    <div>
-                      {/* Concept Number in deep bold black font with increased size */}
-                      <div className="p-2.5 sm:p-3.5 pb-2 flex items-center justify-between gap-1">
-                        <h4 className="text-base sm:text-xl md:text-2xl font-[900] text-black tracking-tight group-hover:text-blue-600 transition-colors">
-                          0{idx + 1}
+                    <button
+                      type="button"
+                      onClick={() => onOpenViewer(itemConcepts, idx)}
+                      className="relative block w-full aspect-[4/3] bg-zinc-50/70 overflow-hidden"
+                      aria-label={`${conceptLabel(concept, concepts)} 크게 보기`}
+                    >
+                      <img
+                        src={concept.thumbnailUrl}
+                        alt={conceptLabel(concept, concepts)}
+                        className="w-full h-full object-contain group-hover:scale-[1.02] transition-transform duration-300"
+                      />
+                      <span className="absolute bottom-2 right-2 px-2 py-1 bg-black/60 text-white text-[11px] font-medium flex items-center gap-1">
+                        <Eye className="w-3 h-3" />
+                        크게 보기
+                      </span>
+                    </button>
+
+                    <div className="p-3.5 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="text-base font-extrabold text-zinc-900 tracking-tight">
+                          {conceptLabel(concept, concepts)}
                         </h4>
                         {concept.linkEnabled && concept.linkUrl && (
                           <a
                             href={concept.linkUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            className="text-[10px] sm:text-xs font-semibold px-1.5 sm:px-2 py-0.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 rounded flex items-center gap-1 transition-colors shrink-0"
-                            title={concept.linkTitle || '외부 링크'}
+                            className="text-xs font-semibold px-2 py-1 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 flex items-center gap-1 transition-colors shrink-0"
                           >
                             <ExternalLink className="w-3 h-3 text-blue-600" />
-                            <span className="hidden md:inline">{concept.linkTitle || '링크'}</span>
+                            <span>{concept.linkTitle || '링크'}</span>
                           </a>
                         )}
                       </div>
-
-                      {/* Tile Artwork Image Box */}
-                      <div className="relative aspect-square sm:aspect-[4/3] bg-zinc-50/70 overflow-hidden flex items-center justify-center p-2 sm:p-4 mx-2 sm:mx-3">
-                        <img
-                          src={concept.thumbnailUrl}
-                          alt={`0${idx + 1}`}
-                          className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
-                        />
-                      </div>
+                      {concept.description && (
+                        <p className="text-xs text-zinc-500 leading-relaxed">{concept.description}</p>
+                      )}
+                      {!isApproved && (
+                        <button
+                          type="button"
+                          onClick={() => handleSelect(concept.id)}
+                          disabled={selectingId !== null}
+                          className="w-full py-3 bg-zinc-900 hover:bg-zinc-800 disabled:opacity-50 text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors"
+                        >
+                          <Check className="w-4 h-4" />
+                          {selectingId === concept.id ? '저장하는 중…' : '이걸로 할게요'}
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -192,27 +218,27 @@ export function ClientDesignItemView({
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="px-2 py-0.5 bg-emerald-50 text-emerald-800 text-[11px] font-semibold flex items-center gap-1 shadow-sm border border-emerald-100">
                     <Check className="w-3.5 h-3.5 text-emerald-600" />
-                    선택된 대표 시안
+                    선택한 시안
                   </span>
 
                   {latestVersion?.isFinal ? (
                     <span className="px-2 py-0.5 bg-zinc-900 text-white text-[11px] font-bold shadow-sm">
-                      최종 확정 시안 (FINAL)
+                      최종 시안
                     </span>
                   ) : hasRevisions && latestVersion && latestVersion.versionNumber > 1 ? (
                     <span className="px-2 py-0.5 bg-blue-600 text-white text-[11px] font-bold shadow-sm">
-                      제{latestVersion.versionNumber}차 수정 시안
+                      {versionLabel(latestVersion)} (수정본)
                     </span>
                   ) : (
-                    <span className="text-[11px] text-zinc-400 font-mono">
+                    <span className="text-[11px] text-zinc-400">
                       1차 시안
                     </span>
                   )}
                 </div>
 
                 <div className="flex items-baseline gap-3 flex-wrap pt-0.5">
-                  <h3 className="text-2xl sm:text-3xl font-[900] text-black tracking-tight">
-                    0{candidateConcept.displayOrder || 1}
+                  <h3 className="text-xl sm:text-2xl font-extrabold text-zinc-900 tracking-tight">
+                    {conceptLabel(candidateConcept, concepts)}
                   </h3>
 
                   {/* Multi-version view switcher tabs when revisions exist */}
@@ -227,7 +253,7 @@ export function ClientDesignItemView({
                             : 'text-zinc-500 hover:text-zinc-900'
                         }`}
                       >
-                        {latestVersion?.isFinal ? '최종 시안' : `수정 시안(v${latestVersion?.versionNumber})`}
+                        {versionLabel(latestVersion)}
                       </button>
                       <button
                         type="button"
@@ -238,7 +264,7 @@ export function ClientDesignItemView({
                             : 'text-zinc-500 hover:text-zinc-900'
                         }`}
                       >
-                        1차 선택 시안
+                        1차 시안
                       </button>
                       <button
                         type="button"
@@ -249,7 +275,7 @@ export function ClientDesignItemView({
                             : 'text-zinc-600 hover:text-zinc-900'
                         }`}
                       >
-                        시안 비교 보기
+                        나란히 비교
                       </button>
                     </div>
                   )}
@@ -265,7 +291,7 @@ export function ClientDesignItemView({
                     className="px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-sm"
                   >
                     <ArrowLeftRight className="w-3.5 h-3.5 text-amber-400" />
-                    <span>선택시안 비교</span>
+                    <span>수정 전후 비교</span>
                   </button>
                 )}
 
@@ -287,9 +313,10 @@ export function ClientDesignItemView({
                   className="px-3 py-1.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-sm"
                 >
                   <Eye className="w-3.5 h-3.5 text-zinc-600" />
-                  <span>시안 크게보기</span>
+                  <span>크게 보기</span>
                 </button>
 
+                {!isApproved && (
                 <button
                   type="button"
                   onClick={() => onRequestCancelSelection(item, candidateConcept)}
@@ -297,8 +324,9 @@ export function ClientDesignItemView({
                   title="선택을 취소하고 다시 전체 시안 목록으로 원상복구합니다"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>선택 취소</span>
+                  <span>다른 시안으로 바꾸기</span>
                 </button>
+                )}
               </div>
             </div>
 
@@ -309,8 +337,8 @@ export function ClientDesignItemView({
                   {/* Left: 1st Selected Draft */}
                   <div className="bg-white rounded-xl border border-zinc-200 overflow-hidden shadow-sm flex flex-col">
                     <div className="p-3 bg-zinc-100/90 border-b border-zinc-200 flex items-center justify-between text-xs">
-                      <span className="font-bold text-zinc-900">1차 선택 시안 (v1)</span>
-                      <span className="text-zinc-500 font-mono">초기 제안본</span>
+                      <span className="font-bold text-zinc-900">1차 시안</span>
+                      <span className="text-zinc-500">처음 고른 시안</span>
                     </div>
                     <div
                       onClick={() => onOpenViewer([candidateConcept], 0)}
@@ -329,9 +357,7 @@ export function ClientDesignItemView({
                     <div className="p-3 bg-blue-50/90 border-b border-blue-100 flex items-center justify-between text-xs">
                       <span className="font-bold text-blue-900 flex items-center gap-1">
                         <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-                        {latestVersion?.isFinal
-                          ? '최종 확정 시안 (FINAL)'
-                          : `제${latestVersion?.versionNumber}차 수정 시안`}
+                        {versionLabel(latestVersion)}
                       </span>
                       <span className="text-blue-700 font-medium">
                         {latestVersion?.changeSummary || '수정본'}
@@ -353,7 +379,7 @@ export function ClientDesignItemView({
             ) : (
               <div
                 onClick={() => onOpenViewer([candidateConcept], 0)}
-                className="relative aspect-[16/9] sm:aspect-[21/9] max-h-64 sm:max-h-80 bg-zinc-50/60 p-4 sm:p-6 flex items-center justify-center cursor-pointer group overflow-hidden"
+                className="relative aspect-[4/3] sm:aspect-[21/9] sm:max-h-96 bg-zinc-50/60 p-2 sm:p-6 flex items-center justify-center cursor-pointer group overflow-hidden"
               >
                 <img
                   src={
@@ -361,13 +387,13 @@ export function ClientDesignItemView({
                       ? firstVersion?.imageUrl || candidateConcept.thumbnailUrl
                       : latestVersion?.imageUrl || candidateConcept.thumbnailUrl
                   }
-                  alt={`0${candidateConcept.displayOrder || 1}`}
+                  alt={conceptLabel(candidateConcept, concepts)}
                   className="w-full h-full object-contain group-hover:scale-[1.01] transition-transform duration-300"
                 />
 
                 {hasRevisions && viewTab === 'v1' && (
                   <div className="absolute top-3 left-3 px-2.5 py-1 bg-zinc-900/80 backdrop-blur-sm text-white text-[11px] font-semibold rounded shadow">
-                    1차 선택 시안 확인 중
+                    1차 시안 보는 중
                   </div>
                 )}
               </div>
@@ -377,7 +403,7 @@ export function ClientDesignItemView({
             <div className="p-4 sm:p-6 pt-3 space-y-2">
               {latestVersion?.changeSummary && hasRevisions && viewTab !== 'v1' && (
                 <div className="p-3 bg-blue-50/60 border border-blue-100 rounded-lg text-xs text-blue-900">
-                  <strong>수정 반영 사항:</strong> {latestVersion.changeSummary}
+                  <strong>이번에 바뀐 점:</strong> {latestVersion.changeSummary}
                 </div>
               )}
 
@@ -407,6 +433,7 @@ export function ClientDesignItemView({
           </div>
 
           {/* Activated Inline Feedback Section directly beneath */}
+          {!isApproved && (
           <InlineItemFeedback
             item={item}
             selectedConcept={candidateConcept}
@@ -415,6 +442,7 @@ export function ClientDesignItemView({
             tokensTotal={tokensTotal}
             onAddComment={onAddComment}
           />
+          )}
         </div>
       )}
 

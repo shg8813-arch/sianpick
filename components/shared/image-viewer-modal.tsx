@@ -15,6 +15,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { conceptLabel } from '@/lib/utils/concept-label';
 
 interface ImageViewerModalProps {
   isOpen: boolean;
@@ -34,6 +35,10 @@ interface ImageViewerModalProps {
   }) => Promise<void>;
   onResolveComment?: (commentId: string) => Promise<void>;
   isClientView?: boolean;
+  /** 시안 이름(시안 1, 시안 2…)을 계산할 전체 시안 목록. 없으면 concepts 를 쓴다 */
+  allConcepts?: Concept[];
+  /** true 면 선택 버튼을 숨긴다 (보기 전용) */
+  readOnly?: boolean;
 }
 
 export function ImageViewerModal({
@@ -46,6 +51,8 @@ export function ImageViewerModal({
   onToggleSelect,
   onResolveComment,
   isClientView = true,
+  allConcepts,
+  readOnly = false,
 }: ImageViewerModalProps) {
   const [currentIndex, setCurrentIndex] = useState(initialConceptIndex);
   const [zoomLevel, setZoomLevel] = useState(1);
@@ -79,6 +86,7 @@ export function ImageViewerModal({
   if (!isOpen || concepts.length === 0) return null;
 
   const currentConcept = concepts[currentIndex] || concepts[0];
+  const label = conceptLabel(currentConcept, allConcepts || concepts);
   const versions = currentConcept.versions || [];
   const currentImageUrl =
     selectedVersionIdx !== null && versions[selectedVersionIdx]
@@ -125,12 +133,7 @@ export function ImageViewerModal({
   };
 
   const handleSelectCurrentConcept = () => {
-    onToggleSelect(currentConcept.id);
-    if (!isSelected) {
-      toast.success(`"0${currentIndex + 1}"이(가) 대표 시안으로 선택되었습니다.`);
-    } else {
-      toast.info('시안 선택이 유지됩니다.');
-    }
+    if (!isSelected) onToggleSelect(currentConcept.id);
     // Automatically close viewer to return smoothly to first screen where feedback is activated
     onClose();
   };
@@ -158,7 +161,7 @@ export function ImageViewerModal({
           <div className="absolute top-0 left-0 right-0 z-20 flex items-center justify-between p-3 sm:p-4 bg-gradient-to-b from-black/80 via-black/40 to-transparent pointer-events-none">
             <div className="pointer-events-auto flex items-center gap-2">
               <span className="text-base sm:text-lg font-[900] px-3.5 py-1 rounded-full bg-white text-black shadow-md tracking-tight">
-                0{currentIndex + 1}
+                {label}
               </span>
               <span className="text-xs text-zinc-300 font-medium px-2.5 py-0.5 rounded-full bg-black/60 border border-zinc-700">
                 {currentIndex + 1} / {concepts.length}
@@ -259,7 +262,7 @@ export function ImageViewerModal({
                   />
                 ))}
                 <span className="text-[10px] text-zinc-400 ml-1.5 sm:hidden">
-                  좌우 슬라이드로 이동
+                  옆으로 밀어서 다음 시안 보기
                 </span>
               </div>
             )}
@@ -273,10 +276,10 @@ export function ImageViewerModal({
             <div className="flex items-start justify-between gap-3">
               <div>
                 <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block">
-                  {currentIndex + 1} OF {concepts.length}
+                  {concepts.length}개 중 {currentIndex + 1}번째
                 </span>
-                <h3 className="text-3xl sm:text-4xl font-[900] text-white mt-1 tracking-tight">
-                  0{currentIndex + 1}
+                <h3 className="text-2xl sm:text-3xl font-extrabold text-white mt-1 tracking-tight">
+                  {label}
                 </h3>
               </div>
 
@@ -336,13 +339,16 @@ export function ImageViewerModal({
               </div>
             )}
 
-            <div className="p-3 bg-zinc-950/40 rounded-xl border border-zinc-800/70 text-[11px] text-zinc-400 leading-relaxed">
-              상세 화면에서 시안을 확인한 후 아래 버튼을 눌러 선택해주세요. 선택이 확정되면 첫 화면에서 상세 피드백 작성란이 활성화됩니다.
-            </div>
+            {!readOnly && (
+              <div className="p-3 bg-zinc-950/40 rounded-xl border border-zinc-800/70 text-[11px] text-zinc-400 leading-relaxed">
+                마음에 들면 아래 버튼을 눌러 주세요. 고른 뒤에 수정 요청을 남길 수 있어요.
+              </div>
+            )}
           </div>
 
           {/* Bottom Action Area: Selection Button Only (피드백 작성기능 삭제됨) */}
           <div className="p-4 sm:p-5 bg-zinc-950/90 border-t border-zinc-800 flex-shrink-0 space-y-2">
+            {!readOnly && (
             <button
               type="button"
               onClick={handleSelectCurrentConcept}
@@ -355,22 +361,23 @@ export function ImageViewerModal({
               {isSelected ? (
                 <>
                   <CheckCircle2 className="w-4 h-4 text-white" />
-                  <span>선택된 대표 시안 (확인 완료)</span>
+                  <span>이 시안을 골랐어요</span>
                 </>
               ) : (
                 <>
                   <Check className="w-4 h-4 text-zinc-900" />
-                  <span>이 시안을 대표 시안으로 선택하기</span>
+                  <span>이걸로 할게요</span>
                 </>
               )}
             </button>
+            )}
 
             <button
               type="button"
               onClick={onClose}
               className="w-full py-2 text-center text-xs text-zinc-400 hover:text-white transition-colors"
             >
-              닫고 목록으로 돌아가기
+              닫기
             </button>
           </div>
         </div>

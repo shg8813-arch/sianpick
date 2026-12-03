@@ -61,12 +61,12 @@ export function InlineItemFeedback({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!content.trim()) {
-      toast.error('피드백 내용을 입력해주세요.');
+      toast.error('고치고 싶은 점을 적어 주세요.');
       return;
     }
 
     if (!canWriteFeedback) {
-      toast.error(`작성 가능한 피드백 횟수(${tokensTotal}개)를 모두 사용하셨습니다.`);
+      toast.error('수정 요청 횟수를 모두 사용했습니다. 추가 수정은 디자이너와 상의해 주세요.');
       return;
     }
 
@@ -79,9 +79,9 @@ export function InlineItemFeedback({
         authorType: 'client',
       });
       setContent('');
-      toast.success(`피드백이 등록되었습니다. (남은 피드백: ${Math.max(0, tokensRemaining - 1)}개)`);
+      toast.success(`수정 요청을 보냈습니다. (남은 횟수: ${Math.max(0, tokensRemaining - 1)}회)`);
     } catch {
-      toast.error('피드백 등록 중 오류가 발생했습니다.');
+      toast.error('수정 요청을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.');
     } finally {
       setIsSubmitting(false);
     }
@@ -92,11 +92,11 @@ export function InlineItemFeedback({
       {/* Header */}
       <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
         <h3 className="text-sm font-bold text-zinc-900 tracking-tight">
-          [0{selectedConcept.displayOrder || 1}] 시안 피드백
+          수정 요청
         </h3>
         {itemComments.length > 0 && (
           <span className="text-xs text-zinc-400 font-mono">
-            등록된 피드백 {itemComments.length}건
+            보낸 요청 {itemComments.length}건
           </span>
         )}
       </div>
@@ -142,11 +142,10 @@ export function InlineItemFeedback({
         <div className="p-4 bg-zinc-50 border border-zinc-200 space-y-1.5">
           <div className="flex items-center gap-2 font-bold text-xs text-zinc-900">
             <AlertCircle className="w-4 h-4 text-zinc-700" />
-            <span>피드백 작성 불가 안내</span>
+            <span>수정 요청 횟수를 모두 사용했습니다</span>
           </div>
           <p className="text-xs text-zinc-600 leading-relaxed">
-            작성 가능한 피드백 횟수(최대 {tokensTotal}개)를 모두 사용하셨습니다.
-            추가 피드백 작성이 필요하신 경우 담당 디자이너에게 문의해주세요.
+            추가 수정은 디자이너와 상의해 주세요. (총 {tokensTotal}회 사용)
           </p>
         </div>
       ) : (
@@ -155,27 +154,27 @@ export function InlineItemFeedback({
           <textarea
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder={`선택하신 [0${selectedConcept.displayOrder || 1}] 시안에 대한 피드백 내용을 자유롭게 작성해주세요.`}
+            placeholder="고치고 싶은 점을 편하게 적어 주세요. 예) 글씨를 조금 더 굵게, 색을 더 밝게"
             rows={3}
-            className="w-full px-4 py-3 text-xs sm:text-sm bg-zinc-50/80 focus:bg-white focus:outline-none transition-colors resize-none leading-relaxed border border-zinc-200"
+            className="w-full px-4 py-3 text-sm bg-zinc-50/80 focus:bg-white focus:outline-none transition-colors resize-none leading-relaxed border border-zinc-200"
           />
 
           <div className="flex items-center justify-between gap-3 pt-1">
             <span className="text-[11px] text-zinc-500 font-medium">
-              남은 피드백: {tokensRemaining}개
+              남은 수정 요청: {tokensRemaining}회 / 총 {tokensTotal}회
             </span>
 
             <button
               type="submit"
               disabled={isSubmitting || !content.trim()}
-              className="px-6 py-2.5 bg-zinc-900 hover:bg-zinc-800 disabled:opacity-40 text-white font-medium text-xs tracking-wide shadow-sm transition-all flex items-center justify-center gap-2 shrink-0"
+              className="px-6 py-3 bg-zinc-900 hover:bg-zinc-800 disabled:opacity-40 text-white font-semibold text-sm tracking-wide shadow-sm transition-all flex items-center justify-center gap-2 shrink-0"
             >
               {isSubmitting ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
                 <Send className="w-3.5 h-3.5" />
               )}
-              <span>피드백 등록</span>
+              <span>수정 요청 보내기</span>
             </button>
           </div>
         </form>

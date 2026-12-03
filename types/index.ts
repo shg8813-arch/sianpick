@@ -265,6 +265,7 @@ export interface Project {
   watermarkEnabled: boolean;
   downloadEnabled: boolean;
   worldcupEnabled?: boolean; // 프로젝트 단위 월드컵 사용 여부
+  approvedAt?: string; // 고객이 최종 승인한 시각
   selectionConfirmedByAdmin?: boolean; // 관리자가 고객 시안 선택을 확인 완료했는지 여부
   revisionPhaseActive?: boolean; // 수정 및 최종 시안 업로드 단계 활성화 여부
   createdAt: string;

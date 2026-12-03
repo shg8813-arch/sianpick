@@ -41,5 +41,10 @@ export function mergeClientChanges(existing: Project, incoming: Project): Projec
     next.status = incoming.status;
   }
 
+  // 최종 승인 시각: 처음 승인될 때 한 번만 기록 (시각은 서버 기준)
+  if (next.status === 'approved' && existing.status !== 'approved') {
+    next.approvedAt = new Date().toISOString();
+  }
+
   return next;
 }

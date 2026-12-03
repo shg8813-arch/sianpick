@@ -11,6 +11,9 @@ interface FloatingQuickNavigatorProps {
   selections: Selection[];
   shareToken: string;
   selectedItemsCount: number;
+  isApproved?: boolean;
+  canApprove?: boolean;
+  onApprove?: () => void;
 }
 
 export function FloatingQuickNavigator({
@@ -19,6 +22,9 @@ export function FloatingQuickNavigator({
   selections,
   shareToken,
   selectedItemsCount,
+  isApproved = false,
+  canApprove = false,
+  onApprove,
 }: FloatingQuickNavigatorProps) {
   const [activeItemId, setActiveItemId] = useState<string>(designItems[0]?.id || '');
   const [isMobileOpen, setIsMobileOpen] = useState(false);
@@ -170,10 +176,10 @@ export function FloatingQuickNavigator({
         ) : (
           <div className="flex flex-col shrink-0">
             <span className="text-xs font-bold text-zinc-900">
-              {selectedItemsCount > 0 ? `${selectedItemsCount}개 선택됨` : '시안 미선택'}
+              {isApproved ? '승인 완료' : `${selectedItemsCount} / ${designItems.length} 고름`}
             </span>
             <span className="text-[10px] text-zinc-400">
-              전체 {designItems.length}개 항목
+              {isApproved ? '감사합니다' : canApprove ? '이제 승인할 수 있어요' : '항목마다 하나씩 골라 주세요'}
             </span>
           </div>
         )}
@@ -182,19 +188,29 @@ export function FloatingQuickNavigator({
         <div className="flex items-center gap-2.5 min-w-0 shrink-0">
           <div className="text-right flex flex-col items-end">
             <span className="text-xs font-bold text-zinc-900 truncate max-w-[105px]">
-              {selectedItemsCount > 0 ? `${selectedItemsCount}개 선택됨` : '시안 미선택'}
+              {isApproved ? '승인 완료' : `${selectedItemsCount} / ${designItems.length} 고름`}
             </span>
             <span className="text-[10px] text-zinc-400">
-              전체 {designItems.length}개 항목
+              {isApproved ? '감사합니다' : canApprove ? '이제 승인할 수 있어요' : '항목마다 하나씩 골라 주세요'}
             </span>
           </div>
 
-          <Link
-            href={`/share/${shareToken}/summary`}
-            className="px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-900 border border-zinc-300 font-bold rounded-lg text-xs transition-all active:scale-95 shrink-0"
-          >
-            선택시안
-          </Link>
+          {canApprove && onApprove ? (
+            <button
+              type="button"
+              onClick={onApprove}
+              className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-sm transition-all active:scale-95 shrink-0"
+            >
+              최종 승인
+            </button>
+          ) : (
+            <Link
+              href={`/share/${shareToken}/summary`}
+              className="px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-900 border border-zinc-300 font-bold rounded-lg text-xs transition-all active:scale-95 shrink-0"
+            >
+              모아 보기
+            </Link>
+          )}
         </div>
       </div>
 

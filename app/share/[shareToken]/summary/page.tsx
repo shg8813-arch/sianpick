@@ -7,7 +7,8 @@ import { FinalApprovalModal } from '@/components/revisions/final-approval-modal'
 import { ImageViewerModal } from '@/components/shared/image-viewer-modal';
 import { Project, Concept, DesignItem, Selection } from '@/types';
 import { getProjectRepository } from '@/lib/repositories';
-import { formatDateKR, getProjectStatusLabel } from '@/lib/utils/format';
+import { formatDateKR, formatDateTimeKR, getProjectStatusLabel } from '@/lib/utils/format';
+import { conceptLabel, versionLabel } from '@/lib/utils/concept-label';
 import {
   Trophy,
   ArrowLeft,
@@ -39,21 +40,21 @@ export default function ClientSummaryPage() {
 
   const loadProject = async () => {
     try {
-      setIsLoading(true);
+      if (!project) setIsLoading(true);
       const repo = getProjectRepository();
       const [proj, profile] = await Promise.all([
         repo.getProjectByShareToken(shareToken),
         repo.getStudioProfile(shareToken),
       ]);
       if (!proj) {
-        setError('유효하지 않거나 만료된 공유 링크입니다.');
+        setError('주소가 잘못되었거나 더 이상 쓰지 않는 링크입니다.');
         return;
       }
       setProject(proj);
       setStudioLogo(profile?.logoUrl || proj.companyLogoUrl || null);
       setStudioLogoHeight(profile?.logoHeight || proj.companyLogoHeight || 36);
     } catch {
-      setError('데이터를 불러오는 중 오류가 발생했습니다.');
+      setError('불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');
     } finally {
       setIsLoading(false);
     }
@@ -69,7 +70,7 @@ export default function ClientSummaryPage() {
         <div className="text-center space-y-3 p-8 bg-white shadow-[0_12px_45px_rgba(0,0,0,0.035)]">
           <div className="w-8 h-8 border-2 border-zinc-900 border-t-transparent animate-spin mx-auto" />
           <p className="text-xs font-semibold text-zinc-500 uppercase tracking-widest">
-            선택시안 데이터를 불러오는 중...
+            불러오는 중입니다…
           </p>
         </div>
       </div>
@@ -83,7 +84,7 @@ export default function ClientSummaryPage() {
           <div className="w-12 h-12 bg-zinc-100 text-zinc-800 flex items-center justify-center mx-auto">
             <Lock className="w-6 h-6" />
           </div>
-          <h2 className="text-xl font-bold text-zinc-900">접근할 수 없는 링크입니다</h2>
+          <h2 className="text-xl font-bold text-zinc-900">링크를 열 수 없습니다</h2>
           <p className="text-xs text-zinc-500">{error || '프로젝트를 찾을 수 없습니다.'}</p>
           <div className="pt-2">
             <button
@@ -103,7 +104,9 @@ export default function ClientSummaryPage() {
   const concepts = project.concepts || [];
   const selections = project.selections || [];
   const comments = project.comments || [];
-  const remainingRevisions = Math.max(0, project.maxRevisionCount - project.usedRevisionCount);
+  const tokensTotal = project.feedbackTokensTotal ?? 5;
+  const tokensUsed = project.feedbackTokensUsed ?? comments.filter((c) => c.authorType === 'client').length;
+  const remainingRequests = Math.max(0, tokensTotal - tokensUsed);
   const isApproved = project.status === 'approved';
   const statusInfo = getProjectStatusLabel(project.status);
 
@@ -150,11 +153,7 @@ export default function ClientSummaryPage() {
                   style={{ height: `${studioLogoHeight}px`, maxHeight: `${studioLogoHeight}px` }}
                 />
               </div>
-            ) : (
-              <div className="h-8 px-3.5 bg-zinc-50 border border-dashed border-zinc-200 text-xs font-semibold text-zinc-400 flex items-center justify-center tracking-wider">
-                디자인 업체 로고 미등록
-              </div>
-            )}
+            ) : null}
           </div>
 
           {/* Right Status Badge */}
@@ -194,34 +193,35 @@ export default function ClientSummaryPage() {
                   {project.companyName || '고객사'}
                 </span>
                 <span className="text-xs text-zinc-500 font-normal">
-                  {project.clientName} 고객님께서 선택하신 대표 시안들입니다.
+                  {project.clientName}님이 고른 시안입니다.
                 </span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-extrabold text-zinc-900 tracking-tight">
-                디자인 항목별 선택시안
+                고른 시안 모아 보기
               </h1>
               <p className="text-xs sm:text-sm text-zinc-600 max-w-3xl leading-relaxed">
-                각 디자인 항목(로고, 컵홀더, 메뉴판 등)에서 선택하신 대표 시안들을 확인하고,
-                최종 확정 승인을 진행하세요.
+                {isApproved
+                  ? `승인 완료${project.approvedAt ? ` · ${formatDateTimeKR(project.approvedAt)}` : ''}`
+                  : '항목마다 고른 시안을 확인하고, 이대로 좋으면 최종 승인을 눌러 주세요.'}
               </p>
             </div>
 
             {/* Selection Status meter */}
             <div className="flex-shrink-0 bg-zinc-50/80 p-5 shadow-[0_2px_12px_rgba(0,0,0,0.02)] flex flex-col sm:flex-row items-start sm:items-center gap-6">
               <div>
-                <span className="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider block">
-                  SELECTION STATUS
+                <span className="text-[11px] font-semibold text-zinc-400 block">
+                  고른 항목
                 </span>
                 <div className="flex items-baseline gap-2 mt-0.5">
                   <span className="text-2xl font-bold text-zinc-900">
                     {selectedCount} / {designItems.length}개 항목
                   </span>
                   <span className={`text-xs font-semibold ${isAllSelected ? 'text-emerald-700' : 'text-blue-700'}`}>
-                    ({isAllSelected ? '전체 항목 선택 완료' : '일부 미선택'})
+                    ({isAllSelected ? '모두 골랐어요' : '아직 남았어요'})
                   </span>
                 </div>
                 <span className="text-[11px] text-zinc-400 block mt-1">
-                  남은 수정 횟수: <strong>{remainingRevisions}회</strong>
+                  남은 수정 요청: <strong>{remainingRequests}회</strong>
                 </span>
               </div>
 
@@ -233,7 +233,7 @@ export default function ClientSummaryPage() {
                   className="px-5 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs tracking-wide shadow-[0_4px_14px_rgba(16,185,129,0.25)] transition-all flex items-center justify-center gap-2 disabled:opacity-40"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>선택 시안들 최종 승인</span>
+                  <span>최종 승인</span>
                 </button>
               )}
             </div>
@@ -244,7 +244,7 @@ export default function ClientSummaryPage() {
         <div className="space-y-6">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold text-zinc-900">
-              디자인 항목별 선택시안 리스트 ({designItems.length})
+              항목별로 고른 시안 ({selectedCount}/{designItems.length})
             </h2>
           </div>
 
@@ -265,7 +265,7 @@ export default function ClientSummaryPage() {
                   <div className="p-5 border-b border-zinc-100 flex items-center justify-between bg-white">
                     <div>
                       <span className="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider block">
-                        DESIGN ITEM
+                        디자인 항목
                       </span>
                       <h3 className="text-lg font-bold text-zinc-900 mt-0.5">{item.name}</h3>
                     </div>
@@ -273,11 +273,11 @@ export default function ClientSummaryPage() {
                     {isSelected ? (
                       <span className="text-xs font-semibold px-2.5 py-1 bg-emerald-50 text-emerald-800 flex items-center gap-1 shadow-sm">
                         <Check className="w-3.5 h-3.5 text-emerald-600" />
-                        선택 완료
+                        골랐어요
                       </span>
                     ) : (
                       <span className="text-xs font-medium px-2.5 py-1 bg-zinc-100 text-zinc-500">
-                        미선택
+                        아직 안 골랐어요
                       </span>
                     )}
                   </div>
@@ -297,7 +297,7 @@ export default function ClientSummaryPage() {
                         >
                           <img
                             src={concept.thumbnailUrl}
-                            alt={`0${concept.displayOrder || 1}`}
+                            alt={conceptLabel(concept, concepts)}
                             className="w-full h-full object-contain p-3 group-hover:scale-102 transition-transform duration-300"
                           />
                         </div>
@@ -315,14 +315,14 @@ export default function ClientSummaryPage() {
                             if (latestVer?.isFinal) {
                               return (
                                 <span className="text-[10px] font-bold px-2 py-0.5 bg-zinc-900 text-white">
-                                  최종 확정 시안
+                                  최종 시안
                                 </span>
                               );
                             }
                             if (latestVer && latestVer.versionNumber > 1) {
                               return (
                                 <span className="text-[10px] font-semibold px-2 py-0.5 bg-blue-50 text-blue-700 border border-blue-200">
-                                  수정 시안 v{latestVer.versionNumber}
+                                  {versionLabel(latestVer)} (수정본)
                                 </span>
                               );
                             }
@@ -332,8 +332,8 @@ export default function ClientSummaryPage() {
 
                         {/* 시안 제목 삭제, 01 보조문구를 더 진한 블랙색상폰트로 변경하고 사이즈 확대 */}
                         <div className="flex items-center justify-between gap-2">
-                          <h4 className="text-2xl sm:text-3xl font-[900] text-black tracking-tight">
-                            0{concept.displayOrder || 1}
+                          <h4 className="text-lg sm:text-xl font-extrabold text-zinc-900 tracking-tight">
+                            {conceptLabel(concept, concepts)}
                           </h4>
                           {concept.linkEnabled && concept.linkUrl && (
                             <a
@@ -358,16 +358,16 @@ export default function ClientSummaryPage() {
                       </div>
 
                       {/* Footer button */}
-                      <div className="pt-3 border-t border-zinc-100 flex items-center justify-between">
-                        <span className="text-[11px] text-zinc-400">
-                          {concept.colorFontDescription || '컬러/폰트 시스템'}
-                        </span>
-                        <Link
-                          href={`/share/${shareToken}#item-${item.id}`}
-                          className="text-xs font-semibold text-zinc-700 hover:text-zinc-950"
-                        >
-                          다른 시안으로 변경 →
-                        </Link>
+                      <div className="pt-3 border-t border-zinc-100 flex items-center justify-between gap-2">
+                        <span className="text-[11px] text-zinc-400">{concept.colorFontDescription || ''}</span>
+                        {!isApproved && (
+                          <Link
+                            href={`/share/${shareToken}#design-item-${item.id}`}
+                            className="text-xs font-semibold text-zinc-700 hover:text-zinc-950 shrink-0"
+                          >
+                            다른 시안으로 바꾸기 →
+                          </Link>
+                        )}
                       </div>
                     </div>
                   ) : (
@@ -376,13 +376,13 @@ export default function ClientSummaryPage() {
                         <Layers className="w-5 h-5" />
                       </div>
                       <p className="text-xs text-zinc-500">
-                        아직 <strong>{item.name}</strong> 항목의 시안이 확정되지 않았습니다.
+                        <strong>{item.name}</strong> 시안을 아직 고르지 않았습니다.
                       </p>
                       <Link
                         href={`/share/${shareToken}`}
                         className="px-4 py-2 bg-zinc-900 text-white text-xs font-medium shadow-sm hover:bg-zinc-800 transition-colors"
                       >
-                        시안 선택하러 가기
+                        시안 고르러 가기
                       </Link>
                     </div>
                   )}
@@ -396,12 +396,12 @@ export default function ClientSummaryPage() {
         <div className="bg-white shadow-[0_4px_24px_rgba(0,0,0,0.035)] p-6 sm:p-8 flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="space-y-1 text-center md:text-left">
             <h3 className="text-lg font-bold text-zinc-900">
-              {isApproved ? '프로젝트가 최종 승인되었습니다' : '다음 단계는 무엇인가요?'}
+              {isApproved ? `승인 완료${project.approvedAt ? ` · ${formatDateTimeKR(project.approvedAt)}` : ''}` : '이대로 확정할까요?'}
             </h3>
             <p className="text-xs sm:text-sm text-zinc-500">
               {isApproved
-                ? '디자이너가 최종 인쇄 및 원본 데이터 전달을 준비 중입니다.'
-                : '선택하신 시안들을 바탕으로 종합 수정을 요청하거나, 지금 바로 프로젝트를 최종 승인할 수 있습니다.'}
+                ? '디자이너에게 승인 내용이 전달되었습니다. 추가로 고칠 점이 생기면 디자이너와 상의해 주세요.'
+                : '고칠 점이 있으면 시안 화면으로 돌아가 수정 요청을 보내고, 없으면 최종 승인을 눌러 주세요.'}
             </p>
           </div>
 
@@ -421,7 +421,7 @@ export default function ClientSummaryPage() {
                 className="w-full sm:w-auto px-6 py-3 bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-xs tracking-wide shadow-[0_4px_14px_rgba(0,0,0,0.1)] transition-all flex items-center justify-center gap-2 disabled:opacity-40"
               >
                 <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                <span>최종 시안 확정 승인</span>
+                <span>최종 승인</span>
               </button>
             </div>
           )}
@@ -432,7 +432,17 @@ export default function ClientSummaryPage() {
       <FinalApprovalModal
         isOpen={isFinalApprovalModalOpen}
         onClose={() => setIsFinalApprovalModalOpen(false)}
-        selectedConcept={itemCandidatePairs.find((p) => p.concept)?.concept || null}
+        items={itemCandidatePairs
+          .filter((p) => p.concept)
+          .map((p) => {
+            const vs = p.concept!.versions || [];
+            return {
+              itemName: p.item.name,
+              label: conceptLabel(p.concept!, concepts),
+              imageUrl: vs[vs.length - 1]?.imageUrl || p.concept!.thumbnailUrl,
+            };
+          })}
+        unselectedCount={designItems.length - selectedCount}
         onConfirmApprove={handleConfirmFinalApprove}
       />
 
@@ -445,6 +455,8 @@ export default function ClientSummaryPage() {
         selections={selections}
         onToggleSelect={() => {}}
         onAddComment={async () => {}}
+        allConcepts={concepts}
+        readOnly
       />
     </div>
   );
