@@ -129,8 +129,17 @@ export async function POST(req: NextRequest) {
     }
 
     // 비밀번호 변경: 로그인 세션(디자이너/관리자) + 현재 비밀번호 확인 필수
+    // scope 가 'admin' 이면 관리자 화면에서 온 요청이므로, 같은 브라우저에 디자이너 로그인이
+    // 남아 있어도 반드시 관리자 계정을 대상으로 한다.
     if (action === 'change_password') {
-      const session = getSession(req);
+      let session: { uid: string } | null;
+      if (body.scope === 'admin') {
+        const admin = requireAdmin(req);
+        if (admin instanceof NextResponse) return admin;
+        session = admin;
+      } else {
+        session = getSession(req);
+      }
       if (!session) {
         return NextResponse.json({ success: false, error: '로그인이 필요합니다.' }, { status: 401 });
       }

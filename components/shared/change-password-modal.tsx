@@ -6,11 +6,13 @@ import { toast } from 'sonner';
 interface Props {
   isOpen: boolean;
   onClose: () => void;
+  /** 'admin' 이면 관리자 계정의 비밀번호를 바꾼다 (관리자 화면 전용) */
+  scope?: 'admin';
 }
 
 const MIN_LEN = 8;
 
-export function ChangePasswordModal({ isOpen, onClose }: Props) {
+export function ChangePasswordModal({ isOpen, onClose, scope }: Props) {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -39,7 +41,7 @@ export function ChangePasswordModal({ isOpen, onClose }: Props) {
       const res = await fetch('/api/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'change_password', currentPassword: current, newPassword: next }),
+        body: JSON.stringify({ action: 'change_password', currentPassword: current, newPassword: next, scope }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
@@ -71,7 +73,9 @@ export function ChangePasswordModal({ isOpen, onClose }: Props) {
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-sm bg-white p-6 space-y-4 shadow-xl"
       >
-        <h2 className="text-base font-bold text-zinc-900">비밀번호 변경</h2>
+        <h2 className="text-base font-bold text-zinc-900">
+          {scope === 'admin' ? '관리자 비밀번호 변경' : '비밀번호 변경'}
+        </h2>
         <div className="space-y-1">
           <label className="text-xs font-semibold text-zinc-600">현재 비밀번호</label>
           <input
