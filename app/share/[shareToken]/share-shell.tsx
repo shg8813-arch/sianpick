@@ -2,7 +2,7 @@
 
 import React, { useEffect } from 'react';
 
-export default function ClientShareLayout({
+export function ShareShell({
   children,
 }: {
   children: React.ReactNode;
