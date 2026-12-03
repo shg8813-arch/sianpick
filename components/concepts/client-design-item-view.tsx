@@ -401,7 +401,7 @@ export function ClientDesignItemView({
 
             {/* Concept Description and Specifications */}
             <div className="p-4 sm:p-6 pt-3 space-y-2">
-              {latestVersion?.changeSummary && hasRevisions && viewTab !== 'v1' && (
+              {latestVersion?.changeSummary && !/^(제?\d+차 (수정 )?시안|최종 시안)$/.test(latestVersion.changeSummary.trim()) && hasRevisions && viewTab !== 'v1' && (
                 <div className="p-3 bg-blue-50/60 border border-blue-100 rounded-lg text-xs text-blue-900">
                   <strong>이번에 바뀐 점:</strong> {latestVersion.changeSummary}
                 </div>

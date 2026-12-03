@@ -496,9 +496,9 @@ export default function ProjectDetailPage() {
       });
 
       if (isFinalVersionUpload) {
-        toast.success(`"${versionTargetConcept.title}"의 최종 확정 시안이 등록되었습니다.`);
+        toast.success('최종 시안을 올렸습니다. 고객 화면에 바로 보입니다.');
       } else {
-        toast.success(`"${versionTargetConcept.title}"의 새 수정본이 등록되었습니다.`);
+        toast.success('수정본을 올렸습니다. 고객 화면에 바로 보입니다.');
       }
 
       setVersionTargetConcept(null);
@@ -651,7 +651,7 @@ export default function ProjectDetailPage() {
         </div>
 
         {/* Banner: Client Selections Ready for Confirmation */}
-        {isAllItemsSelected && !isSelectionConfirmed && (
+        {isAllItemsSelected && !isSelectionConfirmed && project.status !== 'approved' && (
           <div className="bg-zinc-900 text-white p-6 sm:p-7 rounded-2xl shadow-lg border border-zinc-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
             <div className="space-y-1.5">
               <div className="flex items-center gap-2">
@@ -1910,7 +1910,7 @@ export default function ProjectDetailPage() {
                   {isFinalVersionUpload ? '최종 시안' : '수정본'}
                 </span>
                 <h3 className="font-bold text-base text-zinc-900 mt-0.5">
-                  &quot;{versionTargetConcept.title}&quot; {isFinalVersionUpload ? '최종 시안 업로드' : '수정 시안 업로드'}
+                  {conceptLabel(versionTargetConcept, concepts)} · {isFinalVersionUpload ? '최종 시안 업로드' : '수정 시안 업로드'}
                 </h3>
               </div>
               <span
@@ -1986,7 +1986,7 @@ export default function ProjectDetailPage() {
                   <input
                     type="text"
                     required
-                    value={newVersionImageUrl}
+                    value={newVersionImageUrl.startsWith('data:') ? '' : newVersionImageUrl}
                     onChange={(e) => setNewVersionImageUrl(e.target.value)}
                     placeholder="data:image/... 또는 https://..."
                     className="w-full px-3 py-2 text-xs rounded-xl border border-zinc-200 font-mono"

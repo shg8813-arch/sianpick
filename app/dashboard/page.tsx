@@ -280,7 +280,7 @@ export default function DashboardPage() {
           <div>
             <div className="flex items-center gap-2">
               <span className="text-[10px] font-semibold text-zinc-400 uppercase tracking-widest">
-                DESIGN STUDIO MANAGEMENT
+                내 작업 공간
               </span>
               {currentUser && (
                 <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 bg-zinc-100 text-zinc-800 rounded-sm">
@@ -897,7 +897,6 @@ export default function DashboardPage() {
             {/* Metrics cards */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               <div className="p-5 bg-white border border-zinc-100 shadow-sm">
-                <span className="text-[10px] font-semibold text-zinc-400 uppercase tracking-widest block">TOTAL</span>
                 <span className="text-xs font-semibold text-zinc-700">전체 접수 피드백</span>
                 <p className="text-2xl sm:text-3xl font-extrabold text-zinc-900 mt-1">{feedbacks.length}건</p>
               </div>
