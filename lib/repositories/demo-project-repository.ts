@@ -16,6 +16,7 @@ import {
   StudioProfile,
 } from '@/types';
 import { idbGet, idbSet, idbGetAll } from '@/lib/utils/idb-storage';
+import { toast } from 'sonner';
 
 const STORAGE_KEY = 'sianpick_projects_store_v8';
 const STORAGE_KEY_V7 = 'sianpick_projects_store_v7';
@@ -225,35 +226,59 @@ export class DemoProjectRepository implements IProjectRepository {
     this.pendingSync = projects;
     if (!this.pagehideBound) {
       this.pagehideBound = true;
-      window.addEventListener('pagehide', () => this.flushServerSync());
+      window.addEventListener('pagehide', () => void this.flushServerSync());
     }
     if (this.syncTimer) clearTimeout(this.syncTimer);
-    this.syncTimer = setTimeout(() => this.flushServerSync(), 1000);
+    this.syncTimer = setTimeout(() => void this.flushServerSync(), 1000);
   }
 
-  private flushServerSync(): void {
+  private syncInFlight: Promise<void> = Promise.resolve();
+  /** 서버에 아직 반영되지 못한 프로젝트 (이 프로젝트는 서버 사본으로 덮어쓰지 않는다) */
+  private unsyncedIds = new Set<string>();
+
+  /**
+   * 대기 중인 변경을 즉시 서버로 보내고, 전송이 끝날 때까지 기다릴 수 있는 Promise 를 돌려준다.
+   * 서버에서 프로젝트를 다시 읽기 전에 반드시 await 해야 방금 저장한 내용이 옛 사본으로 덮이지 않는다.
+   */
+  private flushServerSync(): Promise<void> {
     if (this.syncTimer) {
       clearTimeout(this.syncTimer);
       this.syncTimer = null;
     }
     const projects = this.pendingSync;
     this.pendingSync = null;
-    if (!projects) return;
+    if (!projects) return this.syncInFlight;
 
     const changed = projects.filter((p) => this.syncedHashes.get(p.id) !== this.hashOf(p));
-    if (changed.length === 0) return;
+    if (changed.length === 0) return this.syncInFlight;
     const hashes = changed.map((p) => [p.id, this.hashOf(p)] as const);
+    for (const [id] of hashes) this.unsyncedIds.add(id);
     const body = JSON.stringify({ action: 'sync', projects: changed });
-    fetch('/api/projects', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body,
-      keepalive: body.length < 60000, // 페이지를 떠나는 중에도 전송 (keepalive 용량 제한 이내일 때)
-    })
+    const fail = () => {
+      toast.error('저장하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.', { id: 'sync-failed' });
+    };
+    const run = this.syncInFlight
+      .then(() =>
+        fetch('/api/projects', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body,
+          keepalive: body.length < 60000, // 페이지를 떠나는 중에도 전송 (keepalive 용량 제한 이내일 때)
+        })
+      )
       .then((res) => {
-        if (res.ok) for (const [id, h] of hashes) this.syncedHashes.set(id, h);
+        if (res.ok) {
+          for (const [id, h] of hashes) {
+            this.syncedHashes.set(id, h);
+            this.unsyncedIds.delete(id);
+          }
+        } else {
+          fail();
+        }
       })
-      .catch(() => {});
+      .catch(fail);
+    this.syncInFlight = run;
+    return run;
   }
 
   private getCompaniesStorage(): Company[] {
@@ -419,6 +444,7 @@ export class DemoProjectRepository implements IProjectRepository {
     }
 
     if (typeof window !== 'undefined') {
+      await this.flushServerSync();
       try {
         const res = await fetch('/api/projects');
         if (res.ok) {
@@ -443,7 +469,7 @@ export class DemoProjectRepository implements IProjectRepository {
                 }).catch(() => {});
               } else {
                 const sp = mergedMap.get(lp.id)!;
-                if ((lp.concepts?.length || 0) > (sp.concepts?.length || 0)) {
+                if (this.unsyncedIds.has(lp.id) || (lp.concepts?.length || 0) > (sp.concepts?.length || 0)) {
                   mergedMap.set(lp.id, lp);
                 }
               }
@@ -468,11 +494,12 @@ export class DemoProjectRepository implements IProjectRepository {
 
   async getProjectById(id: string): Promise<Project | null> {
     if (typeof window !== 'undefined') {
+      await this.flushServerSync();
       try {
         const res = await fetch(`/api/projects/${encodeURIComponent(id)}`);
         if (res.ok) {
           const data = await res.json();
-          if (data.success && data.project) {
+          if (data.success && data.project && !this.unsyncedIds.has(data.project.id)) {
             this.updateProjectInMemoryAndLocal(data.project);
             return data.project;
           }
@@ -507,11 +534,12 @@ export class DemoProjectRepository implements IProjectRepository {
   async getProjectByShareToken(token: string): Promise<Project | null> {
     // 1. Try server first (essential for other PCs, mobile devices, and client links!)
     if (typeof window !== 'undefined') {
+      await this.flushServerSync();
       try {
         const res = await fetch(`/api/projects/share/${encodeURIComponent(token)}`);
         if (res.ok) {
           const data = await res.json();
-          if (data.success && data.project) {
+          if (data.success && data.project && !this.unsyncedIds.has(data.project.id)) {
             this.updateProjectInMemoryAndLocal(data.project);
             return data.project;
           }
