@@ -118,13 +118,6 @@ export function Navbar() {
                   <span>로그인</span>
                 </Link>
 
-                <Link
-                  href="/login?tab=register"
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 px-3.5 py-2 shadow-sm transition-all"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-zinc-300" />
-                  <span>무료 시작</span>
-                </Link>
               </div>
             )}
           </div>

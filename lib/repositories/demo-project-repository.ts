@@ -17,6 +17,7 @@ import {
 } from '@/types';
 import { idbGet, idbSet, idbGetAll } from '@/lib/utils/idb-storage';
 import { toast } from 'sonner';
+import { SAMPLE_PROJECT_ID, SAMPLE_SHARE_TOKEN } from '@/lib/sample/sample-project';
 
 const STORAGE_KEY = 'sianpick_projects_store_v8';
 const STORAGE_KEY_V7 = 'sianpick_projects_store_v7';
@@ -249,7 +250,10 @@ export class DemoProjectRepository implements IProjectRepository {
     this.pendingSync = null;
     if (!projects) return this.syncInFlight;
 
-    const changed = projects.filter((p) => this.syncedHashes.get(p.id) !== this.hashOf(p));
+    // 체험용 샘플은 서버로 보내지 않는다 (방문자 브라우저에만 남는다)
+    const changed = projects.filter(
+      (p) => p.id !== SAMPLE_PROJECT_ID && this.syncedHashes.get(p.id) !== this.hashOf(p)
+    );
     if (changed.length === 0) return this.syncInFlight;
     const hashes = changed.map((p) => [p.id, this.hashOf(p)] as const);
     for (const [id] of hashes) this.unsyncedIds.add(id);
@@ -534,6 +538,12 @@ export class DemoProjectRepository implements IProjectRepository {
   async getProjectByShareToken(token: string): Promise<Project | null> {
     // 1. Try server first (essential for other PCs, mobile devices, and client links!)
     if (typeof window !== 'undefined') {
+      // 체험용 샘플: 이 브라우저에서 고른 내용이 있으면 그대로 보여 준다
+      if (token === SAMPLE_SHARE_TOKEN) {
+        await this.ensureIdbSynced();
+        const localSample = this.getStorage().find((p) => p.id === SAMPLE_PROJECT_ID);
+        if (localSample) return localSample;
+      }
       await this.flushServerSync();
       try {
         const res = await fetch(`/api/projects/share/${encodeURIComponent(token)}`);

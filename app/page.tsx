@@ -89,15 +89,15 @@ export default function HomePage() {
         {/* Primary Call-to-Actions */}
         <div className="mt-12 flex flex-col sm:flex-row items-center justify-center gap-3.5 max-w-md mx-auto sm:max-w-none">
           <Link
-            href="/login?tab=register"
+            href="/login"
             className="w-full sm:w-auto px-8 py-4 bg-zinc-900 hover:bg-zinc-800 text-white font-bold text-sm tracking-wide shadow-[0_6px_24px_rgba(0,0,0,0.14)] transition-all flex items-center justify-center gap-2 group"
           >
-            <span>무료로 지금 시작하기</span>
+            <span>로그인하고 시작하기</span>
             <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
           </Link>
 
           <Link
-            href="/share/urbanforest-sample-2026"
+            href="/share/sample"
             target="_blank"
             className="w-full sm:w-auto px-7 py-4 bg-white hover:bg-zinc-100 text-zinc-800 font-bold text-sm tracking-wide shadow-[0_2px_12px_rgba(0,0,0,0.03)] border border-zinc-200 transition-all flex items-center justify-center gap-2"
           >
@@ -114,26 +114,6 @@ export default function HomePage() {
             <MessageSquare className="w-4 h-4 text-zinc-600" />
             <span>서비스 의견 보내기</span>
           </button>
-        </div>
-
-        {/* Sample Direct Previews */}
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-xs text-zinc-500">
-          <span className="text-[11px] font-medium text-zinc-400">분야별 샘플 체험:</span>
-          <Link
-            href="/share/urbanforest-sample-2026"
-            target="_blank"
-            className="hover:text-zinc-900 underline underline-offset-4 decoration-zinc-300 transition-colors"
-          >
-            브랜드 아이덴티티 &amp; 패키지
-          </Link>
-          <span className="text-zinc-300">·</span>
-          <Link
-            href="/share/tattoo-noir-sample"
-            target="_blank"
-            className="hover:text-zinc-900 underline underline-offset-4 decoration-zinc-400 transition-colors font-medium text-zinc-800 bg-zinc-100/80 px-2 py-0.5 rounded-sm"
-          >
-            타투이스트 커스텀 도안 &amp; 신체 목업
-          </Link>
         </div>
 
         {/* Value Prop Chips */}
@@ -476,15 +456,15 @@ export default function HomePage() {
             지금 바로 나만의 첫 번째 시안 프로젝트를 시작하세요
           </h2>
           <p className="text-xs sm:text-sm text-zinc-500 leading-relaxed">
-            별도의 복잡한 절차 없이 30초 만에 계정을 생성하고, 고객에게 전달할 시안 공간을 완성해보세요.
+            로그인한 뒤 업체와 프로젝트를 등록하고, 고객에게 보낼 시안 링크를 만들어 보세요.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
             <Link
-              href="/login?tab=register"
+              href="/login"
               className="w-full sm:w-auto px-9 py-4 bg-zinc-900 hover:bg-zinc-800 text-white font-bold text-sm tracking-wide shadow-[0_6px_24px_rgba(0,0,0,0.12)] transition-all flex items-center justify-center gap-2"
             >
               <Zap className="w-4 h-4 text-amber-400" />
-              <span>무료 계정 생성하기</span>
+              <span>로그인하기</span>
             </Link>
             <Link
               href="/dashboard"
