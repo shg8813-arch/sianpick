@@ -17,7 +17,7 @@ export default function DashboardLayout({
   useEffect(() => {
     const user = authService.getCurrentUser();
     if (!user) {
-      toast.error('관리자 로그인이 필요한 페이지입니다.');
+      toast.error('로그인이 필요합니다.');
       const redirectUrl = pathname ? `/login?redirect=${encodeURIComponent(pathname)}` : '/login';
       router.replace(redirectUrl);
     } else {
@@ -26,7 +26,7 @@ export default function DashboardLayout({
       authService.verifyServerSession().then((state) => {
         if (state === 'invalid') {
           authService.logout();
-          toast.error('보안 강화로 세션이 만료되었습니다. 다시 로그인해주세요.');
+          toast.error('로그인 시간이 지났습니다. 다시 로그인해 주세요.');
           router.replace(`/login?redirect=${encodeURIComponent(pathname || '/dashboard')}`);
         }
       });
@@ -39,7 +39,7 @@ export default function DashboardLayout({
         <div className="text-center space-y-3 p-8 bg-white shadow-[0_12px_45px_rgba(0,0,0,0.035)] border border-zinc-100">
           <div className="w-8 h-8 border-2 border-zinc-900 border-t-transparent animate-spin mx-auto" />
           <p className="text-xs font-semibold text-zinc-500 uppercase tracking-widest">
-            관리자 권한 확인 중...
+            로그인 확인 중…
           </p>
         </div>
       </div>

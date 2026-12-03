@@ -38,6 +38,12 @@ function formatCurrency(val: number): string {
   return new Intl.NumberFormat('ko-KR', { style: 'currency', currency: 'KRW' }).format(val);
 }
 
+/** 사용자 시간대 기준 YYYY-MM-DD (toISOString 은 UTC 라 오전 9시 전에는 어제 날짜가 된다) */
+function localDateString(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
 export function ProjectEstimateEditor({
   projectId,
   shareToken,
@@ -59,11 +65,11 @@ export function ProjectEstimateEditor({
       )}`
   );
   const [issueDate, setIssueDate] = useState(
-    initialEstimate?.issueDate || new Date().toISOString().slice(0, 10)
+    initialEstimate?.issueDate || localDateString(new Date())
   );
   const [validUntilDate, setValidUntilDate] = useState(
     initialEstimate?.validUntilDate ||
-      new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+      localDateString(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000))
   );
 
   // Provider

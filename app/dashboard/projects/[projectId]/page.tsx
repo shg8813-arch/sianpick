@@ -18,6 +18,8 @@ import {
   getProjectStatusLabel,
   getRevisionStatusLabel,
 } from '@/lib/utils/format';
+import { getProjectProgress } from '@/lib/utils/project-progress';
+import { conceptLabel, versionLabel } from '@/lib/utils/concept-label';
 import {
   ArrowLeft,
   Copy,
@@ -117,7 +119,8 @@ export default function ProjectDetailPage() {
 
   const loadProject = async () => {
     try {
-      setIsLoading(true);
+      // 처음 열 때만 로딩 화면 (저장할 때마다 화면이 깜빡이며 맨 위로 가지 않게)
+      if (!project) setIsLoading(true);
       const repo = getProjectRepository();
       const data = await repo.getProjectById(projectId);
       if (!data) {
@@ -127,7 +130,7 @@ export default function ProjectDetailPage() {
       }
       setProject(data);
     } catch {
-      toast.error('프로젝트 정보를 불러오는 데 실패했습니다.');
+      toast.error('프로젝트를 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요.');
     } finally {
       setIsLoading(false);
     }
@@ -163,13 +166,14 @@ export default function ProjectDetailPage() {
   );
 
   const statusInfo = getProjectStatusLabel(project.status);
+  const progress = getProjectProgress(project);
   const remainingRevisions = Math.max(0, project.maxRevisionCount - project.usedRevisionCount);
 
   // Copy client share link
   const handleCopyLink = () => {
     const shareUrl = `${window.location.origin}/share/${project.shareToken}`;
     navigator.clipboard.writeText(shareUrl);
-    toast.success('고객 전용 공유 링크가 복사되었습니다.');
+    toast.success('고객에게 보낼 링크를 복사했습니다. 카톡이나 문자에 붙여 넣어 주세요.');
   };
 
   // Add Design Item (직접 입력 생성)
@@ -418,10 +422,10 @@ export default function ProjectDetailPage() {
       const repo = getProjectRepository();
       const newTotal = await repo.addFeedbackTokens(project.id, amount);
       setProject({ ...project, feedbackTokensTotal: newTotal });
-      toast.success(`피드백 작성 가능 횟수가 ${amount}회 추가되었습니다. (총 ${newTotal}회)`);
+      toast.success(`고객 수정 요청 횟수를 ${amount}회 늘렸습니다. (총 ${newTotal}회)`);
       await loadProject();
     } catch {
-      toast.error('피드백 작성 횟수 추가 중 오류가 발생했습니다.');
+      toast.error('횟수를 늘리지 못했습니다. 잠시 후 다시 시도해 주세요.');
     }
   };
 
@@ -487,7 +491,7 @@ export default function ProjectDetailPage() {
         imageUrl: newVersionImageUrl,
         changeSummary:
           newVersionSummary ||
-          (isFinalVersionUpload ? '최종 확정 시안 납품본' : `v${(versionTargetConcept.versions?.length || 1) + 1} 수정본`),
+          (isFinalVersionUpload ? '최종 시안' : `${(versionTargetConcept.versions?.length || 1) + 1}차 시안`),
         isFinal: isFinalVersionUpload,
       });
 
@@ -614,41 +618,34 @@ export default function ProjectDetailPage() {
 
             <div className="p-3 bg-zinc-50/80">
               <div className="flex items-center justify-between">
-                <span className="text-zinc-500">피드백 작성 가능 횟수 (기본 5개)</span>
+                <span className="text-zinc-500">고객 수정 요청 횟수</span>
                 <button
                   type="button"
                   onClick={() => handleAddTokens(5)}
                   className="text-[10px] px-1.5 py-0.5 bg-blue-100 hover:bg-blue-200 text-blue-800 font-bold rounded shadow-sm transition-colors"
-                  title="관리자 권한으로 피드백 작성 가능 횟수 5개 추가"
+                  title="고객이 보낼 수 있는 수정 요청 횟수를 5회 늘립니다"
                 >
-                  +5개 추가
+                  +5회
                 </button>
               </div>
               <p className="text-lg font-bold text-zinc-900 mt-0.5 font-mono">
-                잔여 {Math.max(0, (project.feedbackTokensTotal ?? 5) - (project.feedbackTokensUsed ?? 0))} / {project.feedbackTokensTotal ?? 5}개
+                남음 {Math.max(0, (project.feedbackTokensTotal ?? 5) - (project.feedbackTokensUsed ?? 0))} / {project.feedbackTokensTotal ?? 5}회
               </p>
             </div>
 
             <div className="p-3 bg-zinc-50/80">
-              <div className="flex items-center justify-between">
-                <span className="text-zinc-500">수정 허용 횟수 (항목당 3회)</span>
-                <button
-                  type="button"
-                  onClick={() => handleAddRevisions(3)}
-                  className="text-[10px] px-1.5 py-0.5 bg-zinc-200 hover:bg-zinc-300 text-zinc-800 font-bold rounded shadow-sm transition-colors"
-                  title="관리자 권한으로 수정 횟수 3회 추가"
-                >
-                  +3회 추가
-                </button>
-              </div>
-              <p className="text-lg font-bold text-zinc-900 mt-0.5 font-mono">
-                총 {project.maxRevisionCount ?? (designItems.length * 3 || 9)}회 허용
+              <span className="text-zinc-500">지금 상태</span>
+              <p className="mt-1">
+                <span className={`inline-block text-xs font-bold px-2 py-1 ${progress.className}`}>{progress.label}</span>
               </p>
+              {project.status === 'approved' && project.approvedAt && (
+                <p className="text-[11px] text-zinc-500 mt-1">승인 날짜 {formatDateTimeKR(project.approvedAt)}</p>
+              )}
             </div>
 
             <div className="p-3 bg-zinc-50/80">
-              <span className="text-zinc-500">고객 선택 후보</span>
-              <p className="text-lg font-bold text-zinc-900 mt-0.5">{selections.length}개</p>
+              <span className="text-zinc-500">고객이 고른 항목</span>
+              <p className="text-lg font-bold text-zinc-900 mt-0.5">{selections.length} / {designItems.length}</p>
             </div>
           </div>
         </div>
@@ -669,7 +666,7 @@ export default function ProjectDetailPage() {
                 고객의 시안 선택이 모두 완료되었습니다. 확인 후 수정 및 최종 시안 업로드를 시작하세요.
               </h3>
               <p className="text-xs sm:text-sm text-zinc-300 max-w-2xl leading-relaxed">
-                확인 버튼을 누르면 프로젝트 상태가 수정 단계로 전환되며 각 항목별 수정 및 최종 확정 시안(FINAL) 업로드 기능이 활성화됩니다.
+                확인 버튼을 누르면 프로젝트 상태가 수정 단계로 전환되며 각 항목별 수정 및 최종 시안 업로드 기능이 활성화됩니다.
               </p>
             </div>
 
@@ -697,7 +694,7 @@ export default function ProjectDetailPage() {
                   수정 및 최종 시안 업로드 단계 활성화됨
                 </h4>
                 <p className="text-xs text-blue-200">
-                  각 디자인 항목의 선택된 대표 시안에 대해 차수별 수정 시안 및 최종 확정 시안(FINAL)을 업로드할 수 있습니다.
+                  각 디자인 항목의 선택된 대표 시안에 대해 차수별 수정 시안 및 최종 시안을 업로드할 수 있습니다.
                 </p>
               </div>
             </div>
@@ -718,7 +715,7 @@ export default function ProjectDetailPage() {
             { id: 'overview', label: '개요', icon: Sparkles },
             { id: 'concepts', label: `디자인 항목 & 시안 (${designItems.length}항목 / ${concepts.length}시안)`, icon: Layers },
             { id: 'estimate', label: '견적서 관리', icon: FileText },
-            { id: 'comments', label: `고객 피드백 (${comments.length})`, icon: MessageSquare },
+            { id: 'comments', label: `고객 수정 요청 (${comments.length})`, icon: MessageSquare },
             { id: 'versions', label: '버전 기록', icon: GitBranch },
             { id: 'activity', label: `고객 활동 (${logs.length})`, icon: Activity },
             { id: 'settings', label: '설정', icon: SettingsIcon },
@@ -810,49 +807,53 @@ export default function ProjectDetailPage() {
                 </div>
               </div>
 
-              {/* Latest Revisions */}
+              {/* 고객 수정 요청 (아직 확인하지 않은 것) */}
               <div className="bg-white rounded-2xl p-6 border border-zinc-200/90 shadow-sm space-y-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="font-bold text-base text-zinc-900">수정 요청 내역</h3>
+                  <h3 className="font-bold text-base text-zinc-900">
+                    고객 수정 요청 {progress.openRequests > 0 ? `(확인 전 ${progress.openRequests}건)` : ''}
+                  </h3>
                   <button
-                    onClick={() => setActiveTab('revisions')}
+                    onClick={() => setActiveTab('comments')}
                     className="text-xs text-blue-600 hover:underline font-semibold"
                   >
-                    수정 요청 관리 바로가기
+                    전체 보기
                   </button>
                 </div>
 
-                {revisions.length === 0 ? (
+                {comments.filter((c) => c.authorType === 'client').length === 0 ? (
                   <p className="text-xs text-zinc-400 py-6 text-center">
-                    아직 접수된 수정 요청이 없습니다.
+                    아직 받은 수정 요청이 없습니다. 고객이 시안을 고르고 요청을 보내면 여기에 보입니다.
                   </p>
                 ) : (
-                  revisions.map((rev) => {
-                    const revStatus = getRevisionStatusLabel(rev.status);
-                    return (
-                      <div
-                        key={rev.id}
-                        className="p-4 rounded-xl bg-zinc-50 border border-zinc-200 space-y-2 text-xs"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-zinc-900">
-                            제{rev.revisionNumber}차 수정 요청서
-                          </span>
-                          <span
-                            className={`px-2 py-0.5 rounded text-[11px] font-bold ${revStatus.bg} ${revStatus.color}`}
-                          >
-                            {revStatus.label}
-                          </span>
+                  comments
+                    .filter((c) => c.authorType === 'client')
+                    .slice()
+                    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+                    .slice(0, 5)
+                    .map((c) => {
+                      const cConcept = concepts.find((x) => x.id === c.conceptId);
+                      const cItem = designItems.find((d) => d.id === (c.itemId || cConcept?.itemId));
+                      return (
+                        <div key={c.id} className="p-4 rounded-xl bg-zinc-50 border border-zinc-200 space-y-1.5 text-xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-zinc-900">
+                              {cItem?.name || '항목'}
+                              {cConcept ? ` · ${conceptLabel(cConcept, concepts)}` : ''}
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+                                c.status === 'resolved' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'
+                              }`}
+                            >
+                              {c.status === 'resolved' ? '확인함' : '확인 전'}
+                            </span>
+                          </div>
+                          <p className="text-zinc-700 whitespace-pre-line leading-relaxed">{c.content}</p>
+                          <span className="text-[11px] text-zinc-400 block">{formatDateTimeKR(c.createdAt)}</span>
                         </div>
-                        <p className="text-zinc-600 whitespace-pre-line leading-relaxed">
-                          {rev.content}
-                        </p>
-                        <span className="text-[11px] text-zinc-400 block">
-                          제출일: {formatDateTimeKR(rev.submittedAt)}
-                        </span>
-                      </div>
-                    );
-                  })
+                      );
+                    })
                 )}
               </div>
             </div>
@@ -913,28 +914,19 @@ export default function ProjectDetailPage() {
                 )}
               </div>
 
-              {/* Revision & Feedback limit booster */}
+              {/* 고객 수정 요청 횟수 늘리기 */}
               <div className="bg-white rounded-2xl p-6 border border-zinc-200/90 shadow-sm space-y-3">
-                <h3 className="font-bold text-sm text-zinc-900">피드백 작성 횟수 및 수정 관리</h3>
+                <h3 className="font-bold text-sm text-zinc-900">고객 수정 요청 횟수</h3>
                 <p className="text-xs text-zinc-500 leading-relaxed">
-                  프로젝트 기본 설정(기본 5개 피드백, 3회 수정) 외에 추가 허용이 필요한 경우 사용합니다.
+                  고객이 횟수를 다 썼는데 수정을 더 받기로 했다면 여기서 늘려 주세요.
                 </p>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleAddTokens(5)}
-                    className="py-2.5 rounded-xl border border-zinc-200 hover:bg-zinc-50 text-xs font-bold text-blue-700 transition-colors"
-                  >
-                    피드백 작성 +5회
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleAddRevisions(3)}
-                    className="py-2.5 rounded-xl border border-zinc-200 hover:bg-zinc-50 text-xs font-bold text-zinc-700 transition-colors"
-                  >
-                    수정 횟수 +3회
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => handleAddTokens(5)}
+                  className="w-full py-2.5 rounded-xl border border-zinc-200 hover:bg-zinc-50 text-xs font-bold text-blue-700 transition-colors"
+                >
+                  수정 요청 +5회
+                </button>
               </div>
             </div>
           </div>
@@ -1177,14 +1169,14 @@ export default function ProjectDetailPage() {
                                         선택된 대표 시안
                                       </span>
                                       <span className="text-xs font-bold text-zinc-900">
-                                        0{selectedConcept.displayOrder || 1}
+                                        {conceptLabel(selectedConcept, concepts)}
                                       </span>
                                       <span className="text-xs text-blue-800 font-mono">
-                                        ({selectedConcept.versions?.length || 1}차 버전)
+                                        (현재 {selectedConcept.versions?.length || 1}차 시안)
                                       </span>
                                     </div>
                                     <p className="text-xs text-zinc-600 mt-0.5">
-                                      이 대표 시안에 대해 차수별 수정 시안을 업로드하거나 최종 확정 시안(FINAL)을 업로드하세요.
+                                      이 대표 시안에 대해 차수별 수정 시안을 업로드하거나 최종 시안을 업로드하세요.
                                     </p>
                                   </div>
                                 </div>
@@ -1196,7 +1188,7 @@ export default function ProjectDetailPage() {
                                       setVersionTargetConcept(selectedConcept);
                                       setNewVersionImageUrl(selectedConcept.thumbnailUrl);
                                       setIsFinalVersionUpload(false);
-                                      setNewVersionSummary(`제${(selectedConcept.versions?.length || 1) + 1}차 수정 시안`);
+                                      setNewVersionSummary(`${(selectedConcept.versions?.length || 1) + 1}차 시안`);
                                     }}
                                     className="flex-1 md:flex-initial px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-all"
                                   >
@@ -1333,7 +1325,7 @@ export default function ProjectDetailPage() {
                                         setVersionTargetConcept(concept);
                                         setNewVersionImageUrl(concept.thumbnailUrl);
                                         setIsFinalVersionUpload(false);
-                                        setNewVersionSummary(`제${(concept.versions?.length || 1) + 1}차 수정 시안`);
+                                        setNewVersionSummary(`${(concept.versions?.length || 1) + 1}차 시안`);
                                       }}
                                       className="py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-bold flex items-center justify-center gap-1 transition-colors"
                                     >
@@ -1371,7 +1363,7 @@ export default function ProjectDetailPage() {
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
                             <span className="text-[11px] font-bold text-zinc-900 bg-zinc-100 px-2.5 py-1 rounded">
-                              고객 피드백 기록
+                              고객 수정 요청
                             </span>
                             <span className="text-xs text-zinc-500 font-mono">
                               ({itemFeedbacks.length}건 접수)
@@ -1384,7 +1376,7 @@ export default function ProjectDetailPage() {
 
                         {itemFeedbacks.length === 0 ? (
                           <div className="py-6 px-4 bg-zinc-50/50 rounded-2xl text-center text-xs text-zinc-400 border border-zinc-100">
-                            이 항목에 접수된 고객 피드백이 아직 없습니다.
+                            이 항목에는 아직 받은 수정 요청이 없습니다.
                           </div>
                         ) : (
                           <div className="space-y-3">
@@ -1532,7 +1524,7 @@ export default function ProjectDetailPage() {
         {activeTab === 'comments' && (
           <div className="bg-white rounded-3xl p-6 sm:p-8 border border-zinc-200/90 shadow-sm space-y-6">
             <div>
-              <h2 className="text-lg font-bold text-zinc-900">고객 피드백 &amp; 핀 코멘트</h2>
+              <h2 className="text-lg font-bold text-zinc-900">고객 수정 요청</h2>
               <p className="text-xs text-zinc-500 mt-1">
                 시안 이미지 위 지정된 핀 코멘트와 피드백 목록입니다. 해결된 항목은 상태를 변경하세요.
               </p>
@@ -1607,7 +1599,7 @@ export default function ProjectDetailPage() {
             <div>
               <h2 className="text-lg font-bold text-zinc-900">시안별 버전 이력 관리</h2>
               <p className="text-xs text-zinc-500 mt-1">
-                각 시안의 v1(초안)부터 최신 수정본까지 히스토리를 확인하고 버전을 비교합니다.
+                시안마다 1차 시안부터 최신 수정본까지 차례대로 볼 수 있습니다.
               </p>
             </div>
 
@@ -1641,7 +1633,7 @@ export default function ProjectDetailPage() {
                         >
                           <div>
                             <div className="flex items-center justify-between text-xs font-bold mb-2">
-                              <span className="text-blue-600">v{ver.versionNumber}</span>
+                              <span className="text-blue-600">{versionLabel(ver)}</span>
                               <span className="text-zinc-400 font-normal">
                                 {formatDateKR(ver.createdAt)}
                               </span>
@@ -1915,7 +1907,7 @@ export default function ProjectDetailPage() {
             <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-400">
-                  {isFinalVersionUpload ? 'FINAL CONCEPT' : 'REVISION CONCEPT'}
+                  {isFinalVersionUpload ? '최종 시안' : '수정본'}
                 </span>
                 <h3 className="font-bold text-base text-zinc-900 mt-0.5">
                   &quot;{versionTargetConcept.title}&quot; {isFinalVersionUpload ? '최종 시안 업로드' : '수정 시안 업로드'}
@@ -1926,7 +1918,7 @@ export default function ProjectDetailPage() {
                   isFinalVersionUpload ? 'bg-zinc-900 text-white' : 'bg-blue-600 text-white'
                 }`}
               >
-                {isFinalVersionUpload ? '최종 확정본' : `v${(versionTargetConcept.versions?.length || 1) + 1} 수정본`}
+                {isFinalVersionUpload ? '최종 시안' : `${(versionTargetConcept.versions?.length || 1) + 1}차 시안`}
               </span>
             </div>
 
@@ -1937,7 +1929,7 @@ export default function ProjectDetailPage() {
                 onClick={() => {
                   setIsFinalVersionUpload(false);
                   if (newVersionSummary === '최종 확정 시안 납품본') {
-                    setNewVersionSummary(`제${(versionTargetConcept.versions?.length || 1) + 1}차 수정 시안`);
+                    setNewVersionSummary(`${(versionTargetConcept.versions?.length || 1) + 1}차 시안`);
                   }
                 }}
                 className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${
@@ -1952,7 +1944,7 @@ export default function ProjectDetailPage() {
                 type="button"
                 onClick={() => {
                   setIsFinalVersionUpload(true);
-                  if (!newVersionSummary || newVersionSummary.includes('차 수정')) {
+                  if (!newVersionSummary || /차 (수정 )?시안$/.test(newVersionSummary)) {
                     setNewVersionSummary('최종 확정 시안 납품본');
                   }
                 }}
@@ -1962,7 +1954,7 @@ export default function ProjectDetailPage() {
                     : 'text-zinc-500 hover:text-zinc-900'
                 }`}
               >
-                최종 시안 (FINAL 확정)
+                최종 시안
               </button>
             </div>
 
