@@ -202,8 +202,8 @@ export default function DashboardPage() {
       const compressed = await compressAndUpload(file, 800, 800, 0.85);
       setStudioLogoUrl(compressed);
       toast.success('로고 이미지가 등록되었습니다. 저장을 눌러 완료하세요.');
-    } catch {
-      toast.error('로고 이미지 처리 중 오류가 발생했습니다.');
+    } catch (err: any) {
+      toast.error(err?.message || '로고 이미지를 올리지 못했습니다. 다시 시도해 주세요.');
     } finally {
       if (e.target) e.target.value = '';
     }

@@ -182,6 +182,30 @@ export default function PlatformAdminPage() {
     }
   };
 
+  // 예전에 프로젝트 안에 통째로 저장된 이미지를 이미지 저장소로 옮긴다 (여러 번 눌러도 안전)
+  const [isMigrating, setIsMigrating] = useState(false);
+  const handleMigrateImages = async () => {
+    if (isMigrating) return;
+    if (!confirm('예전 방식으로 저장된 이미지를 이미지 저장소로 옮깁니다.\n이미 옮긴 이미지는 건너뛰므로 여러 번 실행해도 안전합니다. 1~2분 걸릴 수 있습니다.\n\n지금 실행할까요?')) {
+      return;
+    }
+    try {
+      setIsMigrating(true);
+      const res = await fetch('/api/admin/migrate-images', { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) throw new Error(data.error || '이미지를 옮기지 못했습니다.');
+      if (data.imagesMoved === 0) {
+        toast.success('옮길 이미지가 없습니다. 이미 모두 옮겨져 있습니다.');
+      } else {
+        toast.success(`이미지 ${data.imagesMoved}개를 옮겼습니다. (프로젝트 ${data.projectsUpdated}개, 스튜디오 ${data.studiosUpdated}개)`);
+      }
+    } catch (err: any) {
+      toast.error(err.message || '이미지를 옮기지 못했습니다. 잠시 후 다시 시도해 주세요.');
+    } finally {
+      setIsMigrating(false);
+    }
+  };
+
   const handleLogout = () => {
     fetch('/api/admin/auth', { method: 'DELETE' }).catch(() => {});
     localStorage.removeItem('sianpick_admin_session');
@@ -217,6 +241,15 @@ export default function PlatformAdminPage() {
               <span>스튜디오 관리 페이지 바로가기</span>
               <ExternalLink className="w-3 h-3 text-zinc-500" />
             </Link>
+
+            <button
+              onClick={handleMigrateImages}
+              disabled={isMigrating}
+              className="px-3 py-1.5 bg-zinc-800/80 hover:bg-zinc-700 disabled:opacity-50 text-xs text-zinc-300 transition-colors flex items-center gap-1.5 border border-zinc-700/60"
+              title="예전에 저장된 이미지를 이미지 저장소로 옮깁니다 (여러 번 실행해도 안전)"
+            >
+              <span>{isMigrating ? '이미지 옮기는 중…' : '기존 이미지 이전'}</span>
+            </button>
 
             <button
               onClick={() => setIsPasswordOpen(true)}

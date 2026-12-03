@@ -281,10 +281,10 @@ export default function ProjectDetailPage() {
 
       const repo = getProjectRepository();
       await repo.addConceptsBatch(project.id, batchConcepts);
-      toast.success(`${imageFiles.length}개의 시안이 성공적으로 일괄 등록되었습니다.`);
+      toast.success(`시안 ${imageFiles.length}개를 올렸습니다.`);
       await loadProject();
     } catch (err: any) {
-      toast.error('일괄 등록 중 오류가 발생했습니다: ' + (err?.message || ''));
+      toast.error(err?.message || '시안을 올리지 못했습니다. 다시 시도해 주세요.');
     } finally {
       setIsBatchUploading(false);
       setBatchProgress(null);
@@ -1974,9 +1974,9 @@ export default function ProjectDetailPage() {
                       try {
                         const compressed = await compressAndUpload(file, 1600, 1600, 0.82);
                         setNewVersionImageUrl(compressed);
-                        toast.success('시안 이미지를 성공적으로 불러왔습니다.');
-                      } catch {
-                        toast.error('이미지 처리 중 오류가 발생했습니다.');
+                        toast.success('이미지를 올렸습니다.');
+                      } catch (err: any) {
+                        toast.error(err?.message || '이미지를 올리지 못했습니다. 다시 시도해 주세요.');
                       } finally {
                         if (e.target) e.target.value = '';
                       }
