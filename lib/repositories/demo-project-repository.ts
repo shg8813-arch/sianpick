@@ -297,18 +297,32 @@ export class DemoProjectRepository implements IProjectRepository {
     }
   }
 
+  /** 진행 중인 업체 저장. 목록을 다시 읽기 전에 끝나기를 기다린다. */
+  private companiesSaveInFlight: Promise<void> = Promise.resolve();
+  /** 마지막 업체 저장이 서버에 반영되지 못했는지 */
+  private companiesUnsynced = false;
+
   private saveCompaniesStorage(companies: Company[]): void {
     if (typeof window === 'undefined') return;
     try {
       window.localStorage.setItem(this.getCompaniesKey(), JSON.stringify(companies));
-      fetch('/api/companies', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'save_all', companies }),
-      }).catch(() => {});
     } catch (e) {
       console.error('Failed to save companies to localStorage', e);
     }
+    this.companiesSaveInFlight = this.companiesSaveInFlight
+      .catch(() => {})
+      .then(async () => {
+        try {
+          const res = await fetch('/api/companies', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'save_all', companies }),
+          });
+          this.companiesUnsynced = !res.ok;
+        } catch {
+          this.companiesUnsynced = true;
+        }
+      });
   }
 
   async resetDemoData(): Promise<void> {
@@ -322,6 +336,14 @@ export class DemoProjectRepository implements IProjectRepository {
   // Company management
   async getCompanies(): Promise<Company[]> {
     if (typeof window !== 'undefined') {
+      // 방금 등록·수정한 업체가 서버에 저장되기 전에 옛 목록을 읽어 와 덮어쓰지 않도록 기다린다
+      await this.companiesSaveInFlight.catch(() => {});
+      if (this.companiesUnsynced) {
+        // 서버 저장에 실패한 상태: 이 기기의 목록을 그대로 보여 주고 다시 저장을 시도한다
+        const local = this.getCompaniesStorage();
+        this.saveCompaniesStorage(local);
+        return local;
+      }
       try {
         const res = await fetch('/api/companies');
         if (res.ok) {

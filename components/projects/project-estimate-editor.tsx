@@ -44,6 +44,28 @@ function localDateString(d: Date): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
+const DEFAULT_VALID_DAYS = 30;
+
+/** 발행일(YYYY-MM-DD)에 일수를 더한 날짜 */
+function addDays(dateStr: string, days: number): string {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  if (!y || !m || !d) return dateStr;
+  return localDateString(new Date(y, m - 1, d + days));
+}
+
+/** 특약 문구에서 "…N일간 유효" 같은 유효 일수를 읽는다. 없으면 null */
+function validDaysFromTerms(terms: string): number | null {
+  for (const line of terms.split('\n')) {
+    if (!line.includes('유효')) continue;
+    const m = line.match(/(\d{1,3})\s*일/);
+    if (m) {
+      const n = Number(m[1]);
+      if (n > 0) return n;
+    }
+  }
+  return null;
+}
+
 export function ProjectEstimateEditor({
   projectId,
   shareToken,
@@ -68,8 +90,14 @@ export function ProjectEstimateEditor({
     initialEstimate?.issueDate || localDateString(new Date())
   );
   const [validUntilDate, setValidUntilDate] = useState(
-    initialEstimate?.validUntilDate ||
-      localDateString(new Date(Date.now() + 30 * 24 * 60 * 60 * 1000))
+    initialEstimate?.validUntilDate || addDays(localDateString(new Date()), DEFAULT_VALID_DAYS)
+  );
+  // 유효기간을 직접 고른 경우에는 특약 문구가 바뀌어도 날짜를 건드리지 않는다.
+  // 예전에 자동으로 들어간 "발행일 + 30일" 값은 직접 고른 것으로 보지 않는다.
+  const [validUntilEdited, setValidUntilEdited] = useState(
+    !!initialEstimate?.validUntilDate &&
+      !!initialEstimate?.issueDate &&
+      initialEstimate.validUntilDate !== addDays(initialEstimate.issueDate, DEFAULT_VALID_DAYS)
   );
 
   // Provider
@@ -203,6 +231,13 @@ export function ProjectEstimateEditor({
     initialEstimate?.termsAndNotes ||
       '1. 본 견적서는 발행일로부터 30일간 유효합니다.\n2. 계약금 50% 입금 확인 후 프로젝트 작업이 공식 착수됩니다.\n3. 피드백 작성이 5회 기본 제공되며, 피드백 1회 작성 시 순차 기록됩니다.\n4. 최종 시안 확정 승인 및 잔금 입금 완료 시 원본 인쇄 데이터가 제공됩니다.'
   );
+
+  // 유효기간 = 발행일 + 특약에 적힌 일수 (직접 고른 날짜가 없을 때만 자동으로 맞춘다)
+  useEffect(() => {
+    if (validUntilEdited || !issueDate) return;
+    const days = validDaysFromTerms(termsAndNotes) ?? DEFAULT_VALID_DAYS;
+    setValidUntilDate(addDays(issueDate, days));
+  }, [issueDate, termsAndNotes, validUntilEdited]);
 
   // Line item handlers
   const handleAddItem = () => {
@@ -383,6 +418,25 @@ export function ProjectEstimateEditor({
               onChange={(e) => setIssueDate(e.target.value)}
               className="w-full px-3.5 py-2 text-xs bg-zinc-50/80 focus:bg-white focus:outline-none transition-colors font-mono"
             />
+          </div>
+
+          <div className="sm:col-span-2 space-y-1.5">
+            <label className="block text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">
+              유효기간 (이 날짜까지)
+            </label>
+            <input
+              type="date"
+              value={validUntilDate}
+              min={issueDate}
+              onChange={(e) => {
+                setValidUntilDate(e.target.value);
+                setValidUntilEdited(!!e.target.value);
+              }}
+              className="w-full px-3.5 py-2 text-xs bg-zinc-50/80 focus:bg-white focus:outline-none transition-colors font-mono"
+            />
+            <p className="text-[11px] text-zinc-400">
+              아래 특약에 &ldquo;7일간 유효&rdquo;처럼 적으면 자동으로 맞춰집니다. 직접 고르면 고른 날짜가 유지됩니다.
+            </p>
           </div>
         </div>
 
