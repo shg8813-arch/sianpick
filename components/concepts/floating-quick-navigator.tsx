@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
 import { DesignItem, Concept, Selection } from '@/types';
 import { Check, ArrowUp, ChevronRight, ChevronUp, X, List } from 'lucide-react';
 
@@ -174,14 +173,7 @@ export function FloatingQuickNavigator({
             <ChevronUp className="w-3.5 h-3.5 text-zinc-400" />
           </button>
         ) : (
-          <div className="flex flex-col shrink-0">
-            <span className="text-xs font-bold text-zinc-900">
-              {isApproved ? '승인 완료' : `${selectedItemsCount} / ${designItems.length} 고름`}
-            </span>
-            <span className="text-[10px] text-zinc-400">
-              {isApproved ? '감사합니다' : canApprove ? '이제 승인할 수 있어요' : '항목마다 하나씩 골라 주세요'}
-            </span>
-          </div>
+          <span />
         )}
 
         {/* Right Side: Selection Status & Candidate Summary Link Button */}
@@ -195,7 +187,7 @@ export function FloatingQuickNavigator({
             </span>
           </div>
 
-          {canApprove && onApprove ? (
+          {canApprove && onApprove && (
             <button
               type="button"
               onClick={onApprove}
@@ -203,13 +195,6 @@ export function FloatingQuickNavigator({
             >
               최종 승인
             </button>
-          ) : (
-            <Link
-              href={`/share/${shareToken}/summary`}
-              className="px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-900 border border-zinc-300 font-bold rounded-lg text-xs transition-all active:scale-95 shrink-0"
-            >
-              모아 보기
-            </Link>
           )}
         </div>
       </div>

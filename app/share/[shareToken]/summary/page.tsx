@@ -8,7 +8,8 @@ import { ImageViewerModal } from '@/components/shared/image-viewer-modal';
 import { Project, Concept, DesignItem, Selection } from '@/types';
 import { getProjectRepository } from '@/lib/repositories';
 import { formatDateKR, formatDateTimeKR, getProjectStatusLabel } from '@/lib/utils/format';
-import { conceptLabel, versionLabel } from '@/lib/utils/concept-label';
+import { conceptLabel } from '@/lib/utils/concept-label';
+import { currentDraft, draftRounds, optionLabel, roundLabel } from '@/lib/utils/rounds';
 import {
   Trophy,
   ArrowLeft,
@@ -17,7 +18,6 @@ import {
   Sparkles,
   Layers,
   Check,
-  Eye,
   ExternalLink,
   Lock,
 } from 'lucide-react';
@@ -114,15 +114,26 @@ export default function ClientSummaryPage() {
   const itemCandidatePairs = designItems.map((item) => {
     const sel = selections.find((s) => s.itemId === item.id);
     const chosenConcept = sel ? concepts.find((c) => c.id === sel.conceptId) : null;
+    const cur = chosenConcept ? currentDraft(chosenConcept, sel) : null;
+    const rounds = draftRounds(chosenConcept, sel);
+    const round = cur?.version ? rounds.find((r) => r.number === cur.roundNumber) || null : null;
+    const last = rounds[rounds.length - 1];
     return {
       item,
       selection: sel,
       concept: chosenConcept,
+      imageUrl: cur?.imageUrl || chosenConcept?.thumbnailUrl || '',
+      stage: round && cur?.version ? `${roundLabel(round)} ${optionLabel(round, cur.version)}`.trim() : '',
+      isFinal: Boolean(round?.isFinal),
+      awaitingChoice: Boolean(last && !last.picked),
     };
   });
 
   const selectedCount = itemCandidatePairs.filter((p) => p.concept !== null && p.concept !== undefined).length;
-  const isAllSelected = designItems.length > 0 && selectedCount === designItems.length;
+  const isAllSelected =
+    designItems.length > 0 &&
+    selectedCount === designItems.length &&
+    !itemCandidatePairs.some((p) => p.awaitingChoice);
 
   // Final approval
   const handleConfirmFinalApprove = async () => {
@@ -249,7 +260,7 @@ export default function ClientSummaryPage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {itemCandidatePairs.map(({ item, selection, concept }) => {
+            {itemCandidatePairs.map(({ item, selection, concept, imageUrl, stage, isFinal, awaitingChoice }) => {
               const isSelected = Boolean(concept);
 
               return (
@@ -296,7 +307,7 @@ export default function ClientSummaryPage() {
                           className="relative aspect-[16/10] bg-zinc-50 overflow-hidden cursor-pointer group mb-3 shadow-[0_2px_10px_rgba(0,0,0,0.03)]"
                         >
                           <img
-                            src={concept.thumbnailUrl}
+                            src={imageUrl}
                             alt={conceptLabel(concept, concepts)}
                             className="w-full h-full object-contain p-3 group-hover:scale-102 transition-transform duration-300"
                           />
@@ -309,25 +320,18 @@ export default function ClientSummaryPage() {
                               월드컵 우승
                             </span>
                           )}
-                          {(() => {
-                            const versions = concept.versions || [];
-                            const latestVer = versions[versions.length - 1];
-                            if (latestVer?.isFinal) {
-                              return (
-                                <span className="text-[10px] font-bold px-2 py-0.5 bg-zinc-900 text-white">
-                                  최종 시안
-                                </span>
-                              );
-                            }
-                            if (latestVer && latestVer.versionNumber > 1) {
-                              return (
-                                <span className="text-[10px] font-semibold px-2 py-0.5 bg-blue-50 text-blue-700 border border-blue-200">
-                                  {versionLabel(latestVer)} (수정본)
-                                </span>
-                              );
-                            }
-                            return null;
-                          })()}
+                          {isFinal ? (
+                            <span className="text-[10px] font-bold px-2 py-0.5 bg-zinc-900 text-white">최종 시안</span>
+                          ) : stage ? (
+                            <span className="text-[10px] font-semibold px-2 py-0.5 bg-blue-50 text-blue-700 border border-blue-200">
+                              {stage}
+                            </span>
+                          ) : null}
+                          {awaitingChoice && (
+                            <span className="text-[10px] font-semibold px-2 py-0.5 bg-amber-50 text-amber-800 border border-amber-200">
+                              새 수정안 고르는 중
+                            </span>
+                          )}
                         </div>
 
                         {/* 시안 제목 삭제, 01 보조문구를 더 진한 블랙색상폰트로 변경하고 사이즈 확대 */}
@@ -434,14 +438,11 @@ export default function ClientSummaryPage() {
         onClose={() => setIsFinalApprovalModalOpen(false)}
         items={itemCandidatePairs
           .filter((p) => p.concept)
-          .map((p) => {
-            const vs = p.concept!.versions || [];
-            return {
-              itemName: p.item.name,
-              label: conceptLabel(p.concept!, concepts),
-              imageUrl: vs[vs.length - 1]?.imageUrl || p.concept!.thumbnailUrl,
-            };
-          })}
+          .map((p) => ({
+            itemName: p.item.name,
+            label: `${conceptLabel(p.concept!, concepts)}${p.stage ? ` · ${p.stage}` : ''}`,
+            imageUrl: p.imageUrl,
+          }))}
         unselectedCount={designItems.length - selectedCount}
         onConfirmApprove={handleConfirmFinalApprove}
       />

@@ -5,14 +5,14 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { Project, Concept, PinComment, Selection, DesignItem } from '@/types';
 import { getProjectRepository } from '@/lib/repositories';
-import { ClientDesignItemView } from '@/components/concepts/client-design-item-view';
+import { ClientDesignItemView, ViewerRequest } from '@/components/concepts/client-design-item-view';
 import { FloatingQuickNavigator } from '@/components/concepts/floating-quick-navigator';
-import { ImageViewerModal } from '@/components/shared/image-viewer-modal';
+import { SlideViewerModal } from '@/components/shared/slide-viewer-modal';
 import { ConfirmationModal } from '@/components/shared/confirmation-modal';
 import { FinalApprovalModal } from '@/components/revisions/final-approval-modal';
-import { VersionComparisonModal } from '@/components/shared/version-comparison-modal';
 import { getProjectStatusLabel, formatDateTimeKR } from '@/lib/utils/format';
 import { conceptLabel } from '@/lib/utils/concept-label';
+import { currentDraft, draftRounds, optionLabel, roundLabel } from '@/lib/utils/rounds';
 import {
   Layers,
   Trophy,
@@ -33,13 +33,10 @@ export default function ClientSharePage() {
   const [error, setError] = useState<string | null>(null);
 
   // Viewer Modal State (scoped to the clicked design item concepts)
-  const [isViewerOpen, setIsViewerOpen] = useState(false);
-  const [viewerConcepts, setViewerConcepts] = useState<Concept[]>([]);
-  const [viewerInitialIdx, setViewerInitialIdx] = useState(0);
+  const [viewerRequest, setViewerRequest] = useState<ViewerRequest | null>(null);
 
   // Modals state
   const [isApprovalModalOpen, setIsApprovalModalOpen] = useState(false);
-  const [comparisonConcept, setComparisonConcept] = useState<Concept | null>(null);
 
   // Cancel Selection Confirmation State
   const [cancelTarget, setCancelTarget] = useState<{
@@ -149,10 +146,18 @@ export default function ClientSharePage() {
   };
 
   // Open detail viewer scoped to an item's concepts
-  const handleOpenViewer = (itemConcepts: Concept[], initialIndex: number) => {
-    setViewerConcepts(itemConcepts);
-    setViewerInitialIdx(initialIndex);
-    setIsViewerOpen(true);
+  const handleOpenViewer = (req: ViewerRequest) => setViewerRequest(req);
+
+  // 수정안 차수에서 안 하나 고르기
+  const handleSelectVersion = async (itemId: string, versionId: string) => {
+    try {
+      const repo = getProjectRepository();
+      await repo.selectVersion(project.id, itemId, versionId);
+      await loadProject();
+      toast.success('수정안을 골랐습니다. 고칠 점이 있으면 아래에 적어 주세요.');
+    } catch (err: any) {
+      toast.error(err?.message || '선택을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+    }
   };
 
   // Trigger Cancel Selection confirmation
@@ -226,16 +231,27 @@ export default function ClientSharePage() {
       const sel = selections.find((x) => x.itemId === item.id);
       const c = sel ? concepts.find((x) => x.id === sel.conceptId) : null;
       if (!c) return null;
-      const versions = c.versions || [];
+      const cur = currentDraft(c, sel);
+      const round = cur.version ? draftRounds(c, sel).find((r) => r.number === cur.roundNumber) : null;
+      const stage = round && cur.version ? ` · ${roundLabel(round)} ${optionLabel(round, cur.version)}`.trimEnd() : '';
       return {
         itemName: item.name,
-        label: conceptLabel(c, concepts),
-        imageUrl: versions[versions.length - 1]?.imageUrl || c.thumbnailUrl,
+        label: `${conceptLabel(c, concepts)}${stage}`,
+        imageUrl: cur.imageUrl,
       };
     })
     .filter((x): x is { itemName: string; label: string; imageUrl: string } => x !== null);
   const selectedItemsCount = approvalItems.length;
-  const isAllSelected = designItems.length > 0 && selectedItemsCount === designItems.length;
+  // 수정안이 여러 개 와서 아직 고르는 중인 항목
+  const awaitingChoiceCount = designItems.filter((item) => {
+    const sel = selections.find((x) => x.itemId === item.id);
+    const c = sel ? concepts.find((x) => x.id === sel.conceptId) : null;
+    const rounds = draftRounds(c, sel);
+    const last = rounds[rounds.length - 1];
+    return Boolean(last && !last.picked);
+  }).length;
+  const isAllSelected =
+    designItems.length > 0 && selectedItemsCount === designItems.length && awaitingChoiceCount === 0;
 
   return (
     <div onContextMenu={(e) => e.preventDefault()} className="min-h-screen flex flex-col bg-[#FBFBFA] pb-24 select-none">
@@ -338,9 +354,10 @@ export default function ClientSharePage() {
           </div>
         ) : (
           <ol className="grid grid-cols-3 gap-2 text-center text-[11px] sm:text-xs font-semibold text-zinc-600">
-            <li className="bg-white border border-zinc-100 py-2.5 px-1">① 시안 고르기</li>
-            <li className="bg-white border border-zinc-100 py-2.5 px-1">② 수정 요청 (선택)</li>
+            <li className="bg-white border border-zinc-100 py-2.5 px-1">① 1차 시안 고르기</li>
+            <li className="bg-white border border-zinc-100 py-2.5 px-1">② 수정안 받고 다시 고르기</li>
             <li className="bg-white border border-zinc-100 py-2.5 px-1">③ 최종 승인</li>
+            <li className="col-span-3 text-[11px] font-normal text-zinc-400">이미지를 누르면 크게 볼 수 있어요.</li>
           </ol>
         )}
 
@@ -372,6 +389,7 @@ export default function ClientSharePage() {
               shareToken={shareToken}
               isApproved={isApproved}
               onSelectConcept={handleToggleSelect}
+              onSelectVersion={handleSelectVersion}
               onOpenViewer={handleOpenViewer}
               onRequestCancelSelection={handleRequestCancelSelection}
               onAddComment={handleAddComment}
@@ -384,7 +402,11 @@ export default function ClientSharePage() {
           <div className="bg-white shadow-[0_12px_45px_rgba(0,0,0,0.035)] p-6 sm:p-9 flex flex-col md:flex-row items-center justify-between gap-5 border border-zinc-100">
             <div className="space-y-1 text-center md:text-left">
               <h3 className="text-lg font-bold text-zinc-900">
-                {isAllSelected ? '모두 골랐습니다. 이대로 확정할까요?' : `아직 ${designItems.length - selectedItemsCount}개 항목이 남았습니다`}
+                {isAllSelected
+                  ? '모두 골랐습니다. 이대로 확정할까요?'
+                  : selectedItemsCount < designItems.length
+                    ? `아직 ${designItems.length - selectedItemsCount}개 항목이 남았습니다`
+                    : `수정안을 골라야 하는 항목이 ${awaitingChoiceCount}개 있습니다`}
               </h3>
               <p className="text-xs sm:text-sm text-zinc-500">
                 {isAllSelected
@@ -396,7 +418,7 @@ export default function ClientSharePage() {
               type="button"
               onClick={() => setIsApprovalModalOpen(true)}
               disabled={!isAllSelected}
-              className="w-full md:w-auto px-8 py-4 bg-emerald-600 hover:bg-emerald-700 disabled:bg-zinc-200 disabled:text-zinc-400 text-white font-bold text-sm transition-all flex items-center justify-center gap-2"
+              className="hidden lg:flex w-full md:w-auto px-8 py-4 bg-emerald-600 hover:bg-emerald-700 disabled:bg-zinc-200 disabled:text-zinc-400 text-white font-bold text-sm transition-all items-center justify-center gap-2"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>최종 승인</span>
@@ -412,17 +434,7 @@ export default function ClientSharePage() {
       </main>
 
       {/* Concept Detail Viewer Modal (Detail view with mobile slide and selection) */}
-      <ImageViewerModal
-        isOpen={isViewerOpen}
-        onClose={() => setIsViewerOpen(false)}
-        concepts={viewerConcepts}
-        initialConceptIndex={viewerInitialIdx}
-        selections={selections}
-        onToggleSelect={handleToggleSelect}
-        isClientView={true}
-        allConcepts={concepts}
-        readOnly={isApproved}
-      />
+      <SlideViewerModal request={viewerRequest} onClose={() => setViewerRequest(null)} />
 
       {/* Confirmation Modal for Selection Cancellation */}
       {cancelTarget && (
@@ -447,14 +459,6 @@ export default function ClientSharePage() {
         onConfirmApprove={handleConfirmFinalApprove}
       />
 
-      {/* Version Comparison Modal */}
-      {comparisonConcept && (
-        <VersionComparisonModal
-          isOpen={Boolean(comparisonConcept)}
-          onClose={() => setComparisonConcept(null)}
-          concept={comparisonConcept}
-        />
-      )}
     </div>
   );
 }
