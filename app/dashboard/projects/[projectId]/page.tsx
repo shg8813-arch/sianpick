@@ -1239,7 +1239,7 @@ export default function ProjectDetailPage() {
                                   onEditingChange={(on) => setTextEditingItemId(on ? item.id : null)}
                                 />
                               </h3>
-                              <span className="text-xs text-zinc-400 font-semibold">
+                              <span className="text-[13.8px] text-zinc-400 font-semibold">
                                 ({itemConcepts.length}개 시안)
                               </span>
 
@@ -1247,14 +1247,14 @@ export default function ProjectDetailPage() {
                               <button
                                 type="button"
                                 onClick={() => handleToggleItemWorldcup(item)}
-                                className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border transition-colors flex items-center gap-1 ${
+                                className={`text-[13.8px] font-semibold px-3 py-[3px] rounded-full border transition-colors flex items-center gap-1.5 ${
                                   isWorldcupOn
                                     ? 'bg-amber-50 text-amber-800 border-amber-200'
                                     : 'bg-zinc-100 text-zinc-500 border-zinc-200'
                                 }`}
                                 title="클릭하여 월드컵 기능 켜기/끄기"
                               >
-                                <Trophy className="w-3 h-3 text-amber-600" />
+                                <Trophy className="w-[14px] h-[14px] text-amber-600" />
                                 <span>{isWorldcupOn ? '월드컵 활성' : '월드컵 꺼짐'}</span>
                               </button>
 
@@ -1262,17 +1262,17 @@ export default function ProjectDetailPage() {
                               <button
                                 type="button"
                                 onClick={() => setRefItemId(item.id)}
-                                className="text-xs font-semibold px-2.5 py-0.5 rounded-full border bg-white text-zinc-600 border-zinc-200 hover:border-zinc-900 hover:text-zinc-900 flex items-center gap-1"
+                                className="text-[13.8px] font-semibold px-3 py-[3px] rounded-full border bg-white text-zinc-600 border-zinc-200 hover:border-zinc-900 hover:text-zinc-900 flex items-center gap-1.5"
                                 title="고객이 보내 준 참고 이미지를 넣고 시안과 비교합니다"
                               >
-                                <ImageIcon className="w-3 h-3" />
+                                <ImageIcon className="w-[14px] h-[14px]" />
                                 <span>레퍼런스 {(item.referenceImages || []).length}</span>
                               </button>
 
                               {/* 고객이 고를 수 있는 시안 수 */}
                               {itemConcepts.length > 1 && (
                                 <label
-                                  className="text-xs font-semibold px-2.5 py-0.5 rounded-full border bg-white text-zinc-600 border-zinc-200 flex items-center gap-1"
+                                  className="text-[13.8px] font-semibold px-3 py-[3px] rounded-full border bg-white text-zinc-600 border-zinc-200 flex items-center gap-1.5"
                                   title="고객이 이 항목에서 고를 수 있는 1차 시안 수"
                                 >
                                   <span>고객 선택</span>
@@ -1288,13 +1288,13 @@ export default function ProjectDetailPage() {
                                       e.target.value = String(n);
                                       if (n !== itemMaxPicks) handleChangeMaxPicks(item, n);
                                     }}
-                                    className="w-9 bg-transparent font-bold text-zinc-900 text-center outline-none border-b border-zinc-300 focus:border-zinc-900"
+                                    className="w-10 bg-transparent font-bold text-zinc-900 text-center outline-none border-b border-zinc-300 focus:border-zinc-900"
                                   />
                                   <span>개</span>
                                 </label>
                               )}
                             </div>
-                            <div className="text-xs text-zinc-500 mt-1">
+                            <div className="text-[13.8px] text-zinc-500 mt-1">
                               <InlineEditText
                                 value={item.description || ''}
                                 placeholder="+ 항목 설명 추가"

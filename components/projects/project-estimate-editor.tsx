@@ -663,22 +663,11 @@ export function ProjectEstimateEditor({
                   style={{ height: `${senderLogoHeight}px` }}
                   className="max-w-[240px] object-contain mx-auto"
                 />
-                <div className="font-bold text-zinc-900 text-xs mt-2.5">
-                  {senderName || '스튜디오명'} {senderRepresentative && `대표 ${senderRepresentative}`}
-                </div>
               </div>
             ) : (
               <div className="pt-2">
-                <div className="font-bold text-zinc-900 text-sm">
-                  {senderName || '스튜디오명'}
-                </div>
-                {senderRepresentative && (
-                  <div className="text-xs text-zinc-500 mt-0.5">
-                    대표 {senderRepresentative}
-                  </div>
-                )}
-                <span className="inline-block mt-2 px-2 py-0.5 bg-zinc-100 text-zinc-500 text-[10px] font-mono">
-                  로고 미첨부 — 업체명 텍스트 단독 출력
+                <span className="inline-block px-2 py-0.5 bg-zinc-100 text-zinc-500 text-[10px] font-mono">
+                  로고 미첨부 — 문구만 출력
                 </span>
               </div>
             )}

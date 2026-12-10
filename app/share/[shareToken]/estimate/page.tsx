@@ -360,23 +360,8 @@ export default function ClientEstimatePage() {
                         style={{ height: `${logoHeight}px` }}
                         className="max-w-[260px] object-contain mx-auto"
                       />
-                      <div className="font-bold text-zinc-900 text-sm mt-3 tracking-tight">
-                        {providerName}
-                        {estimate.senderRepresentative && ` 대표 ${estimate.senderRepresentative}`}
-                      </div>
                     </div>
-                  ) : (
-                    <div className="pt-2">
-                      <div className="font-bold text-zinc-900 text-base tracking-tight">
-                        {providerName}
-                      </div>
-                      {estimate.senderRepresentative && (
-                        <div className="text-xs text-zinc-500 mt-1">
-                          대표 {estimate.senderRepresentative}
-                        </div>
-                      )}
-                    </div>
-                  )}
+                  ) : null}
                 </div>
               );
             })()}
