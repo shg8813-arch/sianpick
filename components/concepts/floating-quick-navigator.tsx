@@ -183,7 +183,7 @@ export function FloatingQuickNavigator({
               {isApproved ? '승인 완료' : `${selectedItemsCount} / ${designItems.length} 고름`}
             </span>
             <span className="text-[10px] text-zinc-400">
-              {isApproved ? '감사합니다' : canApprove ? '이제 승인할 수 있어요' : '항목마다 하나씩 골라 주세요'}
+              {isApproved ? '감사합니다' : canApprove ? '이제 승인할 수 있어요' : '아직 선택하지 않은 항목이 있어요'}
             </span>
           </div>
 

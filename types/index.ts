@@ -84,6 +84,7 @@ export interface DesignItem {
   displayOrder: number;
   worldcupEnabled?: boolean; // 디자인 항목별 월드컵 활성화 여부
   maxPicks?: number; // 고객이 이 항목에서 고를 수 있는 1차 시안 수 (기본 1)
+  choiceGroups?: string[]; // 나눠 고르기 묶음 (예: ['로고', '잉크·도장 스타일']). 2개 이상이면 묶음마다 하나씩 고른다
   referenceImages?: ReferenceImage[]; // 고객이 보내 준 참고 이미지 (필요할 때 시안과 나란히 비교)
   orderLinks?: OrderLink[]; // 발주(인쇄·제작) 사이트 링크. 디자이너용
   orderLinksPublic?: boolean; // true면 고객 화면에도 발주 링크를 보여 준다 (기본 비공개)
@@ -152,6 +153,7 @@ export interface Concept {
   linkEnabled?: boolean; // 시안 외부 링크 활성화 여부 (기본: false)
   linkTitle?: string; // 시안 외부 링크 제목 (커스텀 가능)
   linkUrl?: string; // 시안 외부 링크 주소 (커스텀 가능)
+  choiceGroup?: string; // 나눠 고르기 항목에서 이 시안이 속한 묶음
   images?: ConceptImage[];
   versions?: ConceptVersion[];
   createdAt: string;

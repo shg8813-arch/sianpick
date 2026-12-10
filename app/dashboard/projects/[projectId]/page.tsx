@@ -16,6 +16,7 @@ import { RevisionUploadModal, RevisionUploadRequest } from '@/components/revisio
 import { RevisionRoundsPanel } from '@/components/revisions/revision-rounds-panel';
 import { ReferenceCompareModal, buildCompareDrafts } from '@/components/references/reference-compare-modal';
 import { OrderLinksEditor } from '@/components/order-links/order-links';
+import { groupOf, itemGroups } from '@/lib/utils/choice-groups';
 import { Project, Concept, PinComment, RevisionStatus, ProjectStatus, DesignItem, Selection as ClientSelection } from '@/types';
 import { getProjectRepository } from '@/lib/repositories';
 import { compressAndUpload } from '@/lib/utils/image-upload';
@@ -273,6 +274,36 @@ export default function ProjectDetailPage() {
       await loadProject();
     } catch {
       toast.error('레퍼런스를 빼지 못했습니다. 다시 시도해 주세요.');
+    }
+  };
+
+  // 나눠 고르기 묶음 (예: 로고, 잉크·도장 스타일)
+  const handleSetGroups = async (item: DesignItem, text: string) => {
+    if (!project) return;
+    const list = Array.from(new Set(text.split(/[,，\n]/).map((g) => g.trim()).filter(Boolean)));
+    try {
+      const repo = getProjectRepository();
+      await repo.updateDesignItem(project.id, item.id, { choiceGroups: list });
+      toast.success(
+        list.length >= 2
+          ? `[${item.name}] 고객이 ${list.join(' → ')} 순서로 하나씩 고릅니다. 시안 아래에서 묶음을 정해 주세요.`
+          : `[${item.name}] 나눠 고르기를 껐습니다.`
+      );
+      await loadProject();
+    } catch (err) {
+      toast.error('저장하지 못했습니다. 다시 시도해 주세요.');
+      throw err;
+    }
+  };
+
+  const handleConceptGroup = async (concept: Concept, group: string) => {
+    if (!project) return;
+    try {
+      const repo = getProjectRepository();
+      await repo.updateConcept(project.id, concept.id, { choiceGroup: group });
+      await loadProject();
+    } catch {
+      toast.error('저장하지 못했습니다. 다시 시도해 주세요.');
     }
   };
 
@@ -1147,6 +1178,7 @@ export default function ProjectDetailPage() {
                     .map((sel) => ({ sel, concept: itemConcepts.find((c) => c.id === sel.conceptId) }))
                     .filter((p): p is { sel: ClientSelection; concept: Concept } => Boolean(p.concept));
                   const itemMaxPicks = Math.max(1, item.maxPicks || 1);
+                  const itemGroupList = itemGroups(item);
                   const itemFeedbacks = comments
                     .filter(
                       (c) =>
@@ -1269,8 +1301,29 @@ export default function ProjectDetailPage() {
                                 <span>레퍼런스 {(item.referenceImages || []).length}</span>
                               </button>
 
-                              {/* 고객이 고를 수 있는 시안 수 */}
+                              {/* 나눠 고르기: 묶음마다 하나씩 (예: 로고 → 잉크·도장 스타일) */}
                               {itemConcepts.length > 1 && (
+                                <span
+                                  className={`text-[13.8px] font-semibold px-3 py-[3px] rounded-full border flex items-center gap-1.5 ${
+                                    itemGroupList.length > 0
+                                      ? 'bg-violet-50 text-violet-800 border-violet-200'
+                                      : 'bg-white text-zinc-600 border-zinc-200'
+                                  }`}
+                                  title="한 항목에서 여러 가지를 따로 고르게 할 때 (쉼표로 구분)"
+                                >
+                                  <span>나눠 고르기</span>
+                                  <InlineEditText
+                                    value={(item.choiceGroups || []).join(', ')}
+                                    placeholder="예: 로고, 잉크·도장 스타일"
+                                    allowEmpty
+                                    onSave={(text) => handleSetGroups(item, text)}
+                                    onEditingChange={(on) => setTextEditingItemId(on ? item.id : null)}
+                                  />
+                                </span>
+                              )}
+
+                              {/* 고객이 고를 수 있는 시안 수 (나눠 고르기면 묶음마다 하나라서 숨김) */}
+                              {itemConcepts.length > 1 && itemGroupList.length === 0 && (
                                 <label
                                   className="text-[13.8px] font-semibold px-3 py-[3px] rounded-full border bg-white text-zinc-600 border-zinc-200 flex items-center gap-1.5"
                                   title="고객이 이 항목에서 고를 수 있는 1차 시안 수"
@@ -1526,7 +1579,28 @@ export default function ProjectDetailPage() {
                                   }}
                                   onDelete={() => setDeletingConceptId(concept.id)}
                                 />
-
+                                {itemGroupList.length > 0 && (
+                                  <div className="flex items-center gap-1 flex-wrap text-xs">
+                                    <span className="text-zinc-400 mr-0.5">묶음</span>
+                                    {itemGroupList.map((g) => {
+                                      const on = groupOf(concept, item) === g;
+                                      return (
+                                        <button
+                                          key={g}
+                                          type="button"
+                                          onClick={() => !on && handleConceptGroup(concept, g)}
+                                          className={`px-2 py-0.5 rounded-full border font-semibold ${
+                                            on
+                                              ? 'bg-violet-600 text-white border-violet-600'
+                                              : 'bg-white text-zinc-500 border-zinc-200 hover:border-violet-400 hover:text-violet-700'
+                                          }`}
+                                        >
+                                          {g}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                )}
                               </div>
                             );
                           })}

@@ -8,6 +8,7 @@ import { getProjectRepository } from '@/lib/repositories';
 import { ClientDesignItemView, ViewerRequest } from '@/components/concepts/client-design-item-view';
 import { FloatingQuickNavigator } from '@/components/concepts/floating-quick-navigator';
 import { SlideViewerModal } from '@/components/shared/slide-viewer-modal';
+import { groupOf, itemGroups } from '@/lib/utils/choice-groups';
 import { ReferenceCompareModal, buildCompareDrafts } from '@/components/references/reference-compare-modal';
 import { ConfirmationModal } from '@/components/shared/confirmation-modal';
 import { FinalApprovalModal } from '@/components/revisions/final-approval-modal';
@@ -252,14 +253,22 @@ export default function ClientSharePage() {
       const cur = currentDraft(c, sel);
       const round = cur.version ? draftRounds(c, sel).find((r) => r.number === cur.roundNumber) : null;
       const stage = round && cur.version ? ` · ${roundLabel(round)} ${optionLabel(round, cur.version)}`.trimEnd() : '';
+      const g = groupOf(c, item);
       return {
         itemName: item.name,
-        label: `${conceptLabel(c, concepts)}${stage}`,
+        label: `${g ? `${g}: ` : ''}${conceptLabel(c, concepts)}${stage}`,
         imageUrl: cur.imageUrl,
       };
     })
   );
-  const selectedItemsCount = designItems.filter((item) => picksOf(item.id).length > 0).length;
+  // 나눠 고르기 항목은 시안이 있는 묶음을 모두 골라야 '고른 항목'
+  const isItemPicked = (item: DesignItem) => {
+    const picks = picksOf(item.id);
+    if (picks.length === 0) return false;
+    const groups = itemGroups(item).filter((g) => concepts.some((c) => c.itemId === item.id && groupOf(c, item) === g));
+    return groups.every((g) => picks.some((p) => groupOf(p.c, item) === g));
+  };
+  const selectedItemsCount = designItems.filter(isItemPicked).length;
   // 수정안이 여러 개 와서 아직 고르는 중인 항목
   const awaitingChoiceCount = designItems.filter((item) =>
     picksOf(item.id).some(({ sel, c }) => {
@@ -425,13 +434,13 @@ export default function ClientSharePage() {
                 {isAllSelected
                   ? '모두 골랐습니다. 이대로 확정할까요?'
                   : selectedItemsCount < designItems.length
-                    ? `아직 ${designItems.length - selectedItemsCount}개 항목이 남았습니다`
+                    ? `아직 선택하지 않은 항목이 ${designItems.length - selectedItemsCount}개 남았습니다`
                     : `수정안을 골라야 하는 항목이 ${awaitingChoiceCount}개 있습니다`}
               </h3>
               <p className="text-xs sm:text-sm text-zinc-500">
                 {isAllSelected
                   ? '고칠 점이 있으면 각 시안 아래에서 수정 요청을 보내고, 없으면 최종 승인을 눌러 주세요.'
-                  : '항목마다 마음에 드는 시안을 하나씩 골라 주세요.'}
+                  : '항목마다 마음에 드는 시안을 골라 주세요.'}
               </p>
             </div>
             <button

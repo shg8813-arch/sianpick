@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { DesignItem, Concept, PinComment, Selection } from '@/types';
 import { InlineItemFeedback } from './inline-item-feedback';
 import { OrderLinksView } from '@/components/order-links/order-links';
+import { groupOf, itemGroups } from '@/lib/utils/choice-groups';
 import { conceptLabel } from '@/lib/utils/concept-label';
 import {
   DraftRound,
@@ -143,6 +144,7 @@ function DraftTrack({
   isApproved,
   removeLabel,
   onRemove,
+  hideFeedback = false,
   onSelectVersion,
   onOpenViewer,
   onAddComment,
@@ -157,6 +159,7 @@ function DraftTrack({
   isApproved: boolean;
   removeLabel: string;
   onRemove?: () => void;
+  hideFeedback?: boolean;
   onSelectVersion: (itemId: string, versionId: string) => Promise<void> | void;
   onOpenViewer: (req: ViewerRequest) => void;
   onAddComment: ClientDesignItemViewProps['onAddComment'];
@@ -388,7 +391,7 @@ function DraftTrack({
         )
       )}
 
-      {!isApproved && !choosingRound && (
+      {!isApproved && !choosingRound && !hideFeedback && (
         <InlineItemFeedback
           item={item}
           selectedConcept={chosen}
@@ -444,6 +447,8 @@ export function ClientDesignItemView({
   const canPickMore = !isApproved && picks.length > 0 && picks.length < maxPicks && unpicked.length > 0;
 
   const pickConcept = (id: string) => run(id, () => onSelectConcept(id));
+  // 나눠 고르기 (예: 로고 → 잉크·도장 스타일). 묶음마다 하나씩 고른다
+  const groups = itemGroups(item);
   const viewerFor = (list: Concept[], idx: number, pick?: (id: string) => void): ViewerRequest => ({
     slides: list.map((c) => ({
       id: c.id,
@@ -499,7 +504,7 @@ export function ClientDesignItemView({
             <span>레퍼런스와 비교</span>
           </button>
         )}
-        {canRunWorldcup && picks.length === 0 && (
+        {canRunWorldcup && picks.length === 0 && groups.length === 0 && (
           <Link
             href={`/share/${shareToken}/worldcup?itemId=${item.id}`}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-semibold border border-zinc-200 transition-colors"
@@ -511,7 +516,83 @@ export function ClientDesignItemView({
         </div>
       </div>
 
-      {picks.length === 0 ? (
+      {groups.length > 0 ? (
+        /* 나눠 고르기: 묶음마다 차례로 하나씩 */
+        <div className="space-y-10">
+          {groups.map((g, gi) => {
+            const gConcepts = itemConcepts.filter((c) => groupOf(c, item) === g);
+            const gPick = picks.find((p) => groupOf(p.concept, item) === g);
+            return (
+              <div key={g} className="space-y-3">
+                <div className="flex items-center gap-2 px-0.5">
+                  <span className="w-5 h-5 shrink-0 inline-flex items-center justify-center bg-zinc-900 text-white text-[11px] font-bold">
+                    {gi + 1}
+                  </span>
+                  <p className="text-sm font-bold text-zinc-900">
+                    {g}
+                    {!gPick && gConcepts.length > 1 && (
+                      <span className="font-normal text-zinc-500"> · {gConcepts.length}개 중 하나를 골라 주세요</span>
+                    )}
+                  </p>
+                  {gPick && (
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                      <Check className="w-3.5 h-3.5" />
+                      골랐어요
+                    </span>
+                  )}
+                </div>
+                {gConcepts.length === 0 ? (
+                  <div className="p-6 bg-white text-center text-xs text-zinc-400">아직 올라온 시안이 없습니다.</div>
+                ) : gPick ? (
+                  <DraftTrack
+                    item={item}
+                    chosen={gPick.concept}
+                    selection={gPick.selection}
+                    concepts={concepts}
+                    comments={comments}
+                    remainingTokens={remainingTokens}
+                    tokensTotal={tokensTotal}
+                    isApproved={isApproved}
+                    removeLabel="다른 걸로 바꾸기"
+                    onRemove={() => onUnselectConcept(gPick.concept.id)}
+                    hideFeedback
+                    onSelectVersion={onSelectVersion}
+                    onOpenViewer={onOpenViewer}
+                    onAddComment={onAddComment}
+                  />
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-6">
+                    {gConcepts.map((concept, idx) => (
+                      <OptionTile
+                        key={concept.id}
+                        imageUrl={originalImage(concept)}
+                        label={conceptLabel(concept, concepts)}
+                        description={concept.description}
+                        link={concept.linkEnabled && concept.linkUrl ? { url: concept.linkUrl, title: concept.linkTitle } : undefined}
+                        picking={busyId === concept.id}
+                        disabled={busyId !== null}
+                        onOpen={() => onOpenViewer(viewerFor(gConcepts, idx, isApproved ? undefined : pickConcept))}
+                        onPick={isApproved ? undefined : () => pickConcept(concept.id)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          {/* 수정 요청은 항목에 한 번만 */}
+          {!isApproved && picks.length > 0 && (
+            <InlineItemFeedback
+              item={item}
+              selectedConcept={picks[0].concept}
+              comments={comments}
+              tokensRemaining={remainingTokens}
+              tokensTotal={tokensTotal}
+              onAddComment={onAddComment}
+            />
+          )}
+        </div>
+      ) : picks.length === 0 ? (
         /* 1차: 아직 아무것도 안 골랐을 때 */
         itemConcepts.length === 0 ? (
           <div className="p-6 bg-white text-center text-xs text-zinc-400">
@@ -538,7 +619,9 @@ export function ClientDesignItemView({
           </div>
         )
       ) : (
-        <div className="space-y-8">
+        <div className="space-y-4">
+          {/* 고른 시안들은 여백 없이 한 덩어리로 붙인다 */}
+          <div className="-space-y-px">
           {picks.map(({ selection, concept }) => (
             <DraftTrack
               key={concept.id}
@@ -556,11 +639,25 @@ export function ClientDesignItemView({
                   ? () => onUnselectConcept(concept.id)
                   : () => onRequestCancelSelection(item, concept)
               }
+              hideFeedback={picks.length > 1}
               onSelectVersion={onSelectVersion}
               onOpenViewer={onOpenViewer}
               onAddComment={onAddComment}
             />
           ))}
+          </div>
+
+          {/* 여러 개 골랐으면 수정 요청은 항목에 한 번만 */}
+          {!isApproved && picks.length > 1 && (
+            <InlineItemFeedback
+              item={item}
+              selectedConcept={picks[0].concept}
+              comments={comments}
+              tokensRemaining={remainingTokens}
+              tokensTotal={tokensTotal}
+              onAddComment={onAddComment}
+            />
+          )}
 
           {/* 더 고를 수 있으면: 남은 1차 시안을 작게 */}
           {canPickMore && (
