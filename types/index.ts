@@ -85,8 +85,16 @@ export interface DesignItem {
   worldcupEnabled?: boolean; // 디자인 항목별 월드컵 활성화 여부
   maxPicks?: number; // 고객이 이 항목에서 고를 수 있는 1차 시안 수 (기본 1)
   referenceImages?: ReferenceImage[]; // 고객이 보내 준 참고 이미지 (필요할 때 시안과 나란히 비교)
+  orderLinks?: OrderLink[]; // 발주(인쇄·제작) 사이트 링크. 디자이너용
+  orderLinksPublic?: boolean; // true면 고객 화면에도 발주 링크를 보여 준다 (기본 비공개)
   createdAt: string;
   concepts?: Concept[];
+}
+
+export interface OrderLink {
+  id: string;
+  url: string;
+  label?: string;
 }
 
 export interface ReferenceImage {

@@ -15,6 +15,7 @@ import type { ViewerRequest } from '@/components/concepts/client-design-item-vie
 import { RevisionUploadModal, RevisionUploadRequest } from '@/components/revisions/revision-upload-modal';
 import { RevisionRoundsPanel } from '@/components/revisions/revision-rounds-panel';
 import { ReferenceCompareModal, buildCompareDrafts } from '@/components/references/reference-compare-modal';
+import { OrderLinksEditor } from '@/components/order-links/order-links';
 import { Project, Concept, PinComment, RevisionStatus, ProjectStatus, DesignItem, Selection as ClientSelection } from '@/types';
 import { getProjectRepository } from '@/lib/repositories';
 import { compressAndUpload } from '@/lib/utils/image-upload';
@@ -272,6 +273,21 @@ export default function ProjectDetailPage() {
       await loadProject();
     } catch {
       toast.error('레퍼런스를 빼지 못했습니다. 다시 시도해 주세요.');
+    }
+  };
+
+  // 발주 사이트 링크·고객 공개 여부
+  const handleOrderLinks = async (item: DesignItem, updates: Partial<DesignItem>) => {
+    if (!project) return;
+    try {
+      const repo = getProjectRepository();
+      await repo.updateDesignItem(project.id, item.id, updates);
+      if (updates.orderLinksPublic !== undefined) {
+        toast.success(updates.orderLinksPublic ? '발주 링크를 고객에게도 보여 줍니다.' : '발주 링크를 고객에게 숨겼습니다.');
+      }
+      await loadProject();
+    } catch {
+      toast.error('발주 링크를 저장하지 못했습니다. 다시 시도해 주세요.');
     }
   };
 
@@ -1285,6 +1301,17 @@ export default function ProjectDetailPage() {
                                 allowEmpty
                                 onSave={(description) => handleRenameItem(item, { description })}
                                 onEditingChange={(on) => setTextEditingItemId(on ? item.id : null)}
+                              />
+                            </div>
+                            <div
+                              className="mt-2"
+                              onFocus={() => setTextEditingItemId(item.id)}
+                              onBlur={() => setTextEditingItemId(null)}
+                            >
+                              <OrderLinksEditor
+                                links={item.orderLinks || []}
+                                isPublic={Boolean(item.orderLinksPublic)}
+                                onChange={(updates) => handleOrderLinks(item, updates)}
                               />
                             </div>
                           </div>
