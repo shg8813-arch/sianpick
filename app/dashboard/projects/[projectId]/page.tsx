@@ -9,9 +9,11 @@ import { ConceptFormModal } from '@/components/concepts/concept-form-modal';
 import { ImageViewerModal } from '@/components/shared/image-viewer-modal';
 import { VersionComparisonModal } from '@/components/shared/version-comparison-modal';
 import { ConfirmationModal } from '@/components/shared/confirmation-modal';
+import { InlineEditText } from '@/components/shared/inline-edit-text';
 import { Project, Concept, PinComment, RevisionStatus, ProjectStatus, DesignItem } from '@/types';
 import { getProjectRepository } from '@/lib/repositories';
 import { compressAndUpload } from '@/lib/utils/image-upload';
+import { isFileDrag, imageFilesFrom, leftElement } from '@/lib/utils/file-drop';
 import {
   formatDateKR,
   formatDateTimeKR,
@@ -93,6 +95,24 @@ export default function ProjectDetailPage() {
   const [batchTargetItemId, setBatchTargetItemId] = useState<string | null>(null);
   const [isBatchUploading, setIsBatchUploading] = useState(false);
   const [batchProgress, setBatchProgress] = useState<{ current: number; total: number } | null>(null);
+  // 컴퓨터에서 파일을 끌어와 올려둔 항목 (놓으면 그 항목에 일괄 등록)
+  const [fileDragItemId, setFileDragItemId] = useState<string | null>(null);
+  const [newVersionDragOver, setNewVersionDragOver] = useState(false);
+  // 항목 이름·설명을 고치는 중인 항목 (그동안은 카드 끌기를 끈다)
+  const [textEditingItemId, setTextEditingItemId] = useState<string | null>(null);
+
+  // 파일을 등록 영역 밖에 떨어뜨려도 브라우저가 그 파일을 열어버리지 않게 막는다
+  useEffect(() => {
+    const guard = (e: DragEvent) => {
+      if (isFileDrag(e)) e.preventDefault();
+    };
+    window.addEventListener('dragover', guard);
+    window.addEventListener('drop', guard);
+    return () => {
+      window.removeEventListener('dragover', guard);
+      window.removeEventListener('drop', guard);
+    };
+  }, []);
 
   // Design Item Creation state (직접 작성, 자동화 버튼 금지)
   const [newItemName, setNewItemName] = useState('');
@@ -219,6 +239,23 @@ export default function ProjectDetailPage() {
     }
   };
 
+  // 항목 이름·설명 바로 수정
+  const handleRenameItem = async (
+    item: DesignItem,
+    updates: { name?: string; description?: string }
+  ) => {
+    if (!project) return;
+    try {
+      const repo = getProjectRepository();
+      await repo.updateDesignItem(project.id, item.id, updates);
+      toast.success(updates.name !== undefined ? '항목 이름을 바꿨습니다.' : '항목 설명을 바꿨습니다.');
+      await loadProject();
+    } catch (err) {
+      toast.error('항목을 수정하지 못했습니다. 다시 시도해 주세요.');
+      throw err;
+    }
+  };
+
   // Delete Design Item
   const handleDeleteItemConfirm = async () => {
     if (!deletingItemId) return;
@@ -249,10 +286,24 @@ export default function ProjectDetailPage() {
 
   // Batch Concept Upload handler (사진 여러 장 한 번에 일괄 등록)
   const handleBatchFilesSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0 || !project) return;
+    const files = e.target.files ? Array.from(e.target.files) : [];
+    try {
+      await uploadBatchFiles(files, batchTargetItemId);
+    } finally {
+      setBatchTargetItemId(null);
+      if (e.target) e.target.value = '';
+    }
+  };
 
-    const imageFiles = Array.from(files).filter((f) => f.type.startsWith('image/'));
+  // 사진 여러 장을 한 항목에 시안으로 등록 (파일 선택·끌어다 놓기 공용)
+  const uploadBatchFiles = async (files: File[], targetItemId: string | null) => {
+    if (files.length === 0 || !project) return;
+    if (isBatchUploading) {
+      toast.error('앞서 올리던 시안이 끝난 뒤에 다시 놓아 주세요.');
+      return;
+    }
+
+    const imageFiles = files.filter((f) => f.type.startsWith('image/'));
     if (imageFiles.length === 0) {
       toast.error('이미지 파일(JPG, PNG, WebP 등)만 선택해주세요.');
       return;
@@ -273,7 +324,7 @@ export default function ProjectDetailPage() {
         const file = imageFiles[i];
         const compressed = await compressAndUpload(file, 1600, 1600, 0.82);
         batchConcepts.push({
-          itemId: batchTargetItemId || (project.designItems?.[0]?.id ?? ''),
+          itemId: targetItemId || (project.designItems?.[0]?.id ?? ''),
           thumbnailUrl: compressed,
           title: '',
         });
@@ -288,8 +339,6 @@ export default function ProjectDetailPage() {
     } finally {
       setIsBatchUploading(false);
       setBatchProgress(null);
-      setBatchTargetItemId(null);
-      if (e.target) e.target.value = '';
     }
   };
 
@@ -330,6 +379,7 @@ export default function ProjectDetailPage() {
   };
 
   const handleConceptDragOver = (e: React.DragEvent, conceptId: string) => {
+    if (isFileDrag(e)) return; // 파일은 항목 전체가 받는다
     e.preventDefault();
     e.stopPropagation();
     if (dragOverConceptId !== conceptId) {
@@ -338,6 +388,7 @@ export default function ProjectDetailPage() {
   };
 
   const handleConceptDragLeave = (e: React.DragEvent, conceptId: string) => {
+    if (isFileDrag(e)) return;
     e.stopPropagation();
     if (dragOverConceptId === conceptId) {
       setDragOverConceptId(null);
@@ -1029,38 +1080,62 @@ export default function ProjectDetailPage() {
                   const isWorldcupOn = item.worldcupEnabled !== false;
                   const isBeingDragged = draggedItemId === item.id;
                   const isOver = dragOverItemId === item.id;
+                  const isFileOver = fileDragItemId === item.id;
 
                   return (
                     <div
                       key={item.id}
-                      draggable
+                      draggable={textEditingItemId !== item.id}
                       onDragStart={(e) => {
                         e.dataTransfer.setData('text/plain', item.id);
                         setDraggedItemId(item.id);
                       }}
                       onDragOver={(e) => {
                         e.preventDefault();
+                        if (isFileDrag(e)) {
+                          e.dataTransfer.dropEffect = 'copy';
+                          if (fileDragItemId !== item.id) setFileDragItemId(item.id);
+                          return;
+                        }
                         if (dragOverItemId !== item.id) setDragOverItemId(item.id);
                       }}
-                      onDragLeave={() => {
+                      onDragLeave={(e) => {
+                        if (isFileDrag(e)) {
+                          if (fileDragItemId === item.id && leftElement(e)) setFileDragItemId(null);
+                          return;
+                        }
                         if (dragOverItemId === item.id) setDragOverItemId(null);
                       }}
                       onDrop={(e) => {
                         e.preventDefault();
+                        if (isFileDrag(e)) {
+                          setFileDragItemId(null);
+                          uploadBatchFiles(Array.from(e.dataTransfer.files), item.id);
+                          return;
+                        }
                         handleDropItem(item.id);
                       }}
                       onDragEnd={() => {
                         setDraggedItemId(null);
                         setDragOverItemId(null);
                       }}
-                      className={`bg-white rounded-3xl p-6 sm:p-8 border shadow-sm space-y-6 transition-all duration-200 ${
+                      className={`relative bg-white rounded-3xl p-6 sm:p-8 border shadow-sm space-y-6 transition-all duration-200 ${
                         isBeingDragged ? 'opacity-40 scale-[0.98]' : 'opacity-100'
                       } ${
-                        isOver
+                        isOver || isFileOver
                           ? 'border-blue-500 ring-2 ring-blue-500/30 bg-blue-50/10'
                           : 'border-zinc-200/90'
                       }`}
                     >
+                      {isFileOver && (
+                        <div className="pointer-events-none absolute inset-0 z-20 !mt-0 rounded-3xl border-2 border-dashed border-blue-500 bg-blue-50/80 text-blue-700">
+                          <div className="sticky top-[35vh] py-10 flex flex-col items-center gap-2">
+                            <UploadCloud className="w-8 h-8" />
+                            <p className="text-sm font-bold">여기에 놓으면 &lsquo;{item.name}&rsquo; 시안으로 등록돼요</p>
+                            <p className="text-[11px] text-blue-600/80">여러 장을 한 번에 놓아도 됩니다</p>
+                          </div>
+                        </div>
+                      )}
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-zinc-100">
                         <div className="flex items-start sm:items-center gap-3">
                           {/* Drag handle */}
@@ -1080,7 +1155,12 @@ export default function ProjectDetailPage() {
                                 디자인 항목
                               </span>
                               <h3 className="text-xl font-bold text-zinc-900 tracking-tight">
-                                {item.name}
+                                <InlineEditText
+                                  value={item.name}
+                                  placeholder="항목 이름"
+                                  onSave={(name) => handleRenameItem(item, { name })}
+                                  onEditingChange={(on) => setTextEditingItemId(on ? item.id : null)}
+                                />
                               </h3>
                               <span className="text-xs text-zinc-400 font-semibold">
                                 ({itemConcepts.length}개 시안)
@@ -1101,9 +1181,15 @@ export default function ProjectDetailPage() {
                                 <span>{isWorldcupOn ? '월드컵 활성' : '월드컵 꺼짐'}</span>
                               </button>
                             </div>
-                            {item.description && (
-                              <p className="text-xs text-zinc-500 mt-1">{item.description}</p>
-                            )}
+                            <div className="text-xs text-zinc-500 mt-1">
+                              <InlineEditText
+                                value={item.description || ''}
+                                placeholder="+ 항목 설명 추가"
+                                allowEmpty
+                                onSave={(description) => handleRenameItem(item, { description })}
+                                onEditingChange={(on) => setTextEditingItemId(on ? item.id : null)}
+                              />
+                            </div>
                           </div>
                         </div>
 
@@ -1296,6 +1382,7 @@ export default function ProjectDetailPage() {
                                   onDragOver={(e) => handleConceptDragOver(e, concept.id)}
                                   onDragLeave={(e) => handleConceptDragLeave(e, concept.id)}
                                   onDrop={(e) => {
+                                    if (isFileDrag(e)) return; // 항목으로 넘겨 일괄 등록
                                     e.preventDefault();
                                     e.stopPropagation();
                                     handleDropConcept(concept.id, item.id);
@@ -1472,6 +1559,7 @@ export default function ProjectDetailPage() {
                           onDragOver={(e) => handleConceptDragOver(e, concept.id)}
                           onDragLeave={(e) => handleConceptDragLeave(e, concept.id)}
                           onDrop={(e) => {
+                            if (isFileDrag(e)) return;
                             e.preventDefault();
                             e.stopPropagation();
                             handleDropConcept(concept.id);
@@ -1964,7 +2052,38 @@ export default function ProjectDetailPage() {
                 <label className="block text-xs font-bold text-zinc-700 mb-1">
                   시안 이미지 첨부 (파일 선택 또는 이미지 주소 입력)
                 </label>
-                <div className="space-y-2">
+                <div
+                  className={`space-y-2 rounded-xl transition-colors ${
+                    newVersionDragOver ? 'ring-2 ring-blue-500 bg-blue-50/60' : ''
+                  }`}
+                  onDragOver={(e) => {
+                    if (!isFileDrag(e)) return;
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'copy';
+                    if (!newVersionDragOver) setNewVersionDragOver(true);
+                  }}
+                  onDragLeave={(e) => {
+                    if (leftElement(e)) setNewVersionDragOver(false);
+                  }}
+                  onDrop={async (e) => {
+                    if (!isFileDrag(e)) return;
+                    e.preventDefault();
+                    setNewVersionDragOver(false);
+                    const file = imageFilesFrom(e.dataTransfer)[0];
+                    if (!file) {
+                      toast.error('이미지 파일만 올릴 수 있습니다.');
+                      return;
+                    }
+                    try {
+                      const compressed = await compressAndUpload(file, 1600, 1600, 0.82);
+                      setNewVersionImageUrl(compressed);
+                      toast.success('이미지를 올렸습니다.');
+                    } catch (err: any) {
+                      toast.error(err?.message || '이미지를 올리지 못했습니다. 다시 시도해 주세요.');
+                    }
+                  }}
+                >
+                  <p className="text-[11px] text-zinc-400">이미지 파일을 이 칸에 끌어다 놓아도 됩니다.</p>
                   <input
                     type="file"
                     accept="image/*"
