@@ -326,7 +326,7 @@ export default function ClientSharePage() {
                 className="w-1/2 sm:w-auto px-5 py-3 bg-zinc-200 hover:bg-zinc-300 text-zinc-900 font-bold text-xs tracking-wide shadow-sm border border-zinc-300/80 transition-all flex items-center justify-center gap-2"
               >
                 <Trophy className="w-4 h-4 text-amber-500" />
-                <span>고른 시안 ({selectedItemsCount}/{designItems.length})</span>
+                <span>고른 시안 모아 보기</span>
               </Link>
             </div>
           </div>

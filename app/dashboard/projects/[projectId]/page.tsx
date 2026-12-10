@@ -10,6 +10,10 @@ import { ImageViewerModal } from '@/components/shared/image-viewer-modal';
 import { VersionComparisonModal } from '@/components/shared/version-comparison-modal';
 import { ConfirmationModal } from '@/components/shared/confirmation-modal';
 import { InlineEditText } from '@/components/shared/inline-edit-text';
+import { SlideViewerModal } from '@/components/shared/slide-viewer-modal';
+import type { ViewerRequest } from '@/components/concepts/client-design-item-view';
+import { RevisionUploadModal, RevisionUploadRequest } from '@/components/revisions/revision-upload-modal';
+import { RevisionRoundsPanel } from '@/components/revisions/revision-rounds-panel';
 import { Project, Concept, PinComment, RevisionStatus, ProjectStatus, DesignItem } from '@/types';
 import { getProjectRepository } from '@/lib/repositories';
 import { compressAndUpload } from '@/lib/utils/image-upload';
@@ -22,7 +26,7 @@ import {
 } from '@/lib/utils/format';
 import { getProjectProgress } from '@/lib/utils/project-progress';
 import { conceptLabel, versionLabel } from '@/lib/utils/concept-label';
-import { draftRounds, optionLabel, roundLabel, suggestedUploadRound } from '@/lib/utils/rounds';
+import { currentDraft, draftRounds, optionLabel, originalImage, roundLabel, suggestedUploadRound } from '@/lib/utils/rounds';
 import {
   ArrowLeft,
   Copy,
@@ -39,7 +43,6 @@ import {
   User,
   Sparkles,
   Trophy,
-  Upload,
   Check,
   Clock,
   Trash2,
@@ -98,7 +101,7 @@ export default function ProjectDetailPage() {
   const [batchProgress, setBatchProgress] = useState<{ current: number; total: number } | null>(null);
   // 컴퓨터에서 파일을 끌어와 올려둔 항목 (놓으면 그 항목에 일괄 등록)
   const [fileDragItemId, setFileDragItemId] = useState<string | null>(null);
-  const [newVersionDragOver, setNewVersionDragOver] = useState(false);
+  const [previewImage, setPreviewImage] = useState<ViewerRequest | null>(null);
   // 항목 이름·설명을 고치는 중인 항목 (그동안은 카드 끌기를 끈다)
   const [textEditingItemId, setTextEditingItemId] = useState<string | null>(null);
 
@@ -132,13 +135,7 @@ export default function ProjectDetailPage() {
   const [deletingItemId, setDeletingItemId] = useState<string | null>(null);
 
   // New version modal for concept (수정 및 최종 시안 업로드)
-  const [versionTargetConcept, setVersionTargetConcept] = useState<Concept | null>(null);
-  const [newVersionSummary, setNewVersionSummary] = useState('');
-  // 이번에 올릴 차수와, 고를 수 있는 차수 범위 (마지막 차수 = 같은 차수에 안 추가)
-  const [uploadRound, setUploadRound] = useState(2);
-  const [uploadLatestRound, setUploadLatestRound] = useState(1);
-  const [newVersionImageUrl, setNewVersionImageUrl] = useState('');
-  const [isFinalVersionUpload, setIsFinalVersionUpload] = useState(false);
+  const [revisionUpload, setRevisionUpload] = useState<{ conceptId: string; request: RevisionUploadRequest } | null>(null);
   const [isConfirmingSelections, setIsConfirmingSelections] = useState(false);
 
   const loadProject = async () => {
@@ -536,45 +533,40 @@ export default function ProjectDetailPage() {
   };
 
   // 수정안/최종 시안 올리기 창 열기: 고객이 마지막 차수를 이미 골랐으면 다음 차수, 고르는 중이면 같은 차수에 안 추가
-  const openVersionUpload = (concept: Concept, final: boolean) => {
+  const openVersionUpload = (concept: Concept, final: boolean, files?: File[]) => {
     const sel = selections.find((s) => s.conceptId === concept.id) || null;
     const { latest, latestDecided } = suggestedUploadRound(concept, sel);
-    const round = latestDecided ? latest + 1 : latest;
-    setVersionTargetConcept(concept);
-    setNewVersionImageUrl(concept.thumbnailUrl);
-    setIsFinalVersionUpload(final);
-    setUploadLatestRound(latest);
-    setUploadRound(round);
-    setNewVersionSummary(final ? '최종 시안' : `${round}차 수정안`);
+    setRevisionUpload({
+      conceptId: concept.id,
+      request: {
+        conceptLabel: conceptLabel(concept, concepts),
+        latestRound: latest,
+        round: latestDecided ? latest + 1 : latest,
+        isFinal: final,
+        files,
+      },
+    });
   };
 
-  // Submit new concept version (수정 시안 또는 최종 시안 등록)
-  const handleAddVersion = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!versionTargetConcept || !newVersionImageUrl) return;
-
+  // 수정안 보내기: 여러 장이면 같은 차수의 여러 안으로 저장
+  const handleSubmitRevision = async (data: { images: string[]; round: number; isFinal: boolean; summary: string }) => {
+    if (!revisionUpload || !project) return;
     try {
       const repo = getProjectRepository();
-      await repo.addConceptVersion(project.id, versionTargetConcept.id, {
-        imageUrl: newVersionImageUrl,
-        changeSummary: newVersionSummary || (isFinalVersionUpload ? '최종 시안' : `${uploadRound}차 수정안`),
-        isFinal: isFinalVersionUpload,
-        round: uploadRound,
-      });
-
-      if (isFinalVersionUpload) {
-        toast.success('최종 시안을 올렸습니다. 고객 화면에 바로 보입니다.');
-      } else {
-        toast.success('수정본을 올렸습니다. 고객 화면에 바로 보입니다.');
+      for (const imageUrl of data.images) {
+        await repo.addConceptVersion(project.id, revisionUpload.conceptId, {
+          imageUrl,
+          changeSummary: data.summary || (data.isFinal ? '최종 시안' : `${data.round}차 수정안`),
+          isFinal: data.isFinal,
+          round: data.round,
+        });
       }
-
-      setVersionTargetConcept(null);
-      setNewVersionSummary('');
-      setNewVersionImageUrl('');
-      setIsFinalVersionUpload(false);
+      const what = data.isFinal ? '최종 시안' : `${data.round}차 수정안`;
+      toast.success(`${what}${data.images.length > 1 ? ` ${data.images.length}개를` : '을'} 보냈습니다. 고객 화면에 바로 보입니다.`);
       await loadProject();
-    } catch {
-      toast.error('새 버전 등록 중 오류가 발생했습니다.');
+    } catch (err) {
+      toast.error('수정안을 보내지 못했습니다. 다시 시도해 주세요.');
+      throw err;
     }
   };
 
@@ -859,7 +851,7 @@ export default function ProjectDetailPage() {
                             >
                               <div className="aspect-square rounded-lg overflow-hidden flex items-center justify-center mb-1 bg-zinc-100">
                                 <img
-                                  src={c.thumbnailUrl}
+                                  src={originalImage(c)}
                                   alt={c.title}
                                   className="w-full h-full object-contain p-1 group-hover:scale-105 transition-transform"
                                 />
@@ -950,7 +942,7 @@ export default function ProjectDetailPage() {
                       >
                         {selConcept && (
                           <img
-                            src={selConcept.thumbnailUrl}
+                            src={currentDraft(selConcept, sel).imageUrl}
                             alt=""
                             className="w-12 h-12 rounded-lg object-contain bg-white border border-blue-200"
                           />
@@ -1086,6 +1078,8 @@ export default function ProjectDetailPage() {
               ) : (
                 designItems.map((item, index) => {
                   const itemConcepts = concepts.filter((c) => c.itemId === item.id);
+                  const itemSel = selections.find((x) => x.itemId === item.id) || null;
+                  const itemSelectedConcept = itemSel ? itemConcepts.find((c) => c.id === itemSel.conceptId) || null : null;
                   const itemFeedbacks = comments
                     .filter(
                       (c) =>
@@ -1258,90 +1252,7 @@ export default function ProjectDetailPage() {
                         // 고객이 이 항목의 1차 시안을 고르면 바로 수정안을 올릴 수 있다 (다른 항목을 기다리지 않음)
                         if (isSelectionConfirmed || selectedConcept) {
                           if (selectedConcept) {
-                            return (
-                              <div className="p-4 bg-blue-50/80 border border-blue-200 rounded-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-                                <div className="flex items-center gap-3">
-                                  <img
-                                    src={selectedConcept.thumbnailUrl}
-                                    alt=""
-                                    className="w-12 h-12 rounded-xl object-contain bg-white border border-blue-200 shrink-0"
-                                  />
-                                  <div>
-                                    <div className="flex items-center gap-2">
-                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-600 text-white">
-                                        선택된 대표 시안
-                                      </span>
-                                      <span className="text-xs font-bold text-zinc-900">
-                                        {conceptLabel(selectedConcept, concepts)}
-                                      </span>
-                                    </div>
-                                    {(() => {
-                                      const rounds = draftRounds(selectedConcept, itemSelection);
-                                      const last = rounds[rounds.length - 1];
-                                      if (!last) {
-                                        return (
-                                          <p className="text-xs text-zinc-600 mt-0.5">
-                                            고객이 1차에서 이 시안을 골랐어요. 다듬은 2차 수정안을 올려 주세요. 안을 여러 개 올리면 고객이 그중에서 고릅니다.
-                                          </p>
-                                        );
-                                      }
-                                      return (
-                                        <div className="mt-1.5 space-y-1">
-                                          <p className="text-xs text-zinc-700">
-                                            <strong>{roundLabel(last)}</strong>{' '}
-                                            {last.options.length > 1
-                                              ? last.picked
-                                                ? `· 고객이 ${optionLabel(last, last.picked)}을 골랐어요`
-                                                : `· 안 ${last.options.length}개 보냄, 고객이 고르는 중`
-                                              : '· 1개 보냄'}
-                                          </p>
-                                          <div className="flex items-center gap-1.5">
-                                            {last.options.map((o) => (
-                                              <div
-                                                key={o.id}
-                                                className={`relative w-10 h-10 rounded-lg bg-white border overflow-hidden ${
-                                                  last.picked?.id === o.id && last.options.length > 1
-                                                    ? 'border-emerald-500 ring-2 ring-emerald-500/30'
-                                                    : 'border-blue-200'
-                                                }`}
-                                                title={optionLabel(last, o) || roundLabel(last)}
-                                              >
-                                                <img src={o.imageUrl} alt="" className="w-full h-full object-contain" />
-                                                {last.options.length > 1 && (
-                                                  <span className="absolute bottom-0 right-0 px-1 text-[9px] font-bold bg-white/90 text-zinc-700">
-                                                    {optionLabel(last, o).replace('안', '')}
-                                                  </span>
-                                                )}
-                                              </div>
-                                            ))}
-                                          </div>
-                                        </div>
-                                      );
-                                    })()}
-                                  </div>
-                                </div>
-
-                                <div className="flex items-center gap-2 w-full md:w-auto">
-                                  <button
-                                    type="button"
-                                    onClick={() => openVersionUpload(selectedConcept, false)}
-                                    className="flex-1 md:flex-initial px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-all"
-                                  >
-                                    <Upload className="w-3.5 h-3.5" />
-                                    <span>수정안 올리기</span>
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={() => openVersionUpload(selectedConcept, true)}
-                                    className="flex-1 md:flex-initial px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-all"
-                                  >
-                                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                                    <span>최종 시안 올리기</span>
-                                  </button>
-                                </div>
-                              </div>
-                            );
+                            return null; // 아래 '수정안' 칸에서 다룬다
                           }
                           return (
                             <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 flex items-center gap-2">
@@ -1402,6 +1313,58 @@ export default function ProjectDetailPage() {
                               시안 개별 추가
                             </button>
                           </div>
+                        </div>
+                      ) : itemSelectedConcept ? (
+                        /* 고객이 고른 뒤: 고른 시안은 왼쪽 고정, 오른쪽에 수정안 칸, 나머지 1차 시안은 작게 */
+                        <div className="grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-6 items-start">
+                          <div className="lg:sticky lg:top-24 space-y-3">
+                            <ConceptCard
+                              concept={itemSelectedConcept}
+                              commentCount={comments.filter((c) => c.conceptId === itemSelectedConcept.id).length}
+                              selection={itemSel || undefined}
+                              isAdmin
+                              onOpenViewer={() => {
+                                const idx = concepts.findIndex((x) => x.id === itemSelectedConcept.id);
+                                setViewerConceptIdx(idx >= 0 ? idx : 0);
+                                setIsViewerOpen(true);
+                              }}
+                              onEdit={() => {
+                                setEditingConcept(itemSelectedConcept);
+                                setIsConceptModalOpen(true);
+                              }}
+                              onDelete={() => setDeletingConceptId(itemSelectedConcept.id)}
+                            />
+                            {itemConcepts.length > 1 && (
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="text-[11px] text-zinc-400 mr-1">다른 1차 시안</span>
+                                {itemConcepts
+                                  .filter((c) => c.id !== itemSelectedConcept.id)
+                                  .map((c) => (
+                                    <button
+                                      key={c.id}
+                                      type="button"
+                                      onClick={() => {
+                                        const idx = concepts.findIndex((x) => x.id === c.id);
+                                        setViewerConceptIdx(idx >= 0 ? idx : 0);
+                                        setIsViewerOpen(true);
+                                      }}
+                                      title={conceptLabel(c, concepts)}
+                                      className="w-10 h-10 rounded-lg bg-white border border-zinc-200 overflow-hidden opacity-70 hover:opacity-100"
+                                    >
+                                      <img src={originalImage(c)} alt="" className="w-full h-full object-contain" />
+                                    </button>
+                                  ))}
+                              </div>
+                            )}
+                          </div>
+                          <RevisionRoundsPanel
+                            concept={itemSelectedConcept}
+                            selection={itemSel}
+                            onUpload={({ final, files }) => openVersionUpload(itemSelectedConcept, final, files)}
+                            onOpenImage={(url) =>
+                              setPreviewImage({ slides: [{ id: url, imageUrl: url, label: conceptLabel(itemSelectedConcept, concepts) }], index: 0 })
+                            }
+                          />
                         </div>
                       ) : (
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -1991,213 +1954,13 @@ export default function ProjectDetailPage() {
       />
 
       {/* Add New Version Dialog (수정 시안 또는 최종 시안 업로드) */}
-      {versionTargetConcept && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl p-6 max-w-lg w-full shadow-2xl space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-400">
-                  {isFinalVersionUpload ? '최종 시안' : '수정본'}
-                </span>
-                <h3 className="font-bold text-base text-zinc-900 mt-0.5">
-                  {conceptLabel(versionTargetConcept, concepts)} · {isFinalVersionUpload ? '최종 시안 올리기' : '수정안 올리기'}
-                </h3>
-              </div>
-              <span
-                className={`px-2.5 py-1 text-xs font-bold rounded-lg ${
-                  isFinalVersionUpload ? 'bg-zinc-900 text-white' : 'bg-blue-600 text-white'
-                }`}
-              >
-                {isFinalVersionUpload ? `최종 시안 (${uploadRound}차)` : `${uploadRound}차 수정안`}
-              </span>
-            </div>
+      <RevisionUploadModal
+        request={revisionUpload?.request || null}
+        onClose={() => setRevisionUpload(null)}
+        onSubmit={handleSubmitRevision}
+      />
 
-            {/* 차수 고르기: 같은 차수에 안을 더하면 고객이 그 차수 안들 중에서 고른다 */}
-            {uploadLatestRound >= 2 && (
-              <div className="grid grid-cols-2 gap-2">
-                {[uploadLatestRound, uploadLatestRound + 1].map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => {
-                      setUploadRound(r);
-                      if (!newVersionSummary || /^\d+차 수정안$/.test(newVersionSummary)) {
-                        setNewVersionSummary(isFinalVersionUpload ? '최종 시안' : `${r}차 수정안`);
-                      }
-                    }}
-                    className={`p-2.5 rounded-xl border text-left transition-colors ${
-                      uploadRound === r ? 'border-blue-500 bg-blue-50' : 'border-zinc-200 hover:border-zinc-400'
-                    }`}
-                  >
-                    <span className="block text-xs font-bold text-zinc-900">
-                      {r === uploadLatestRound ? `${r}차에 안 하나 더` : `${r}차로 새로 보내기`}
-                    </span>
-                    <span className="block text-[11px] text-zinc-500 mt-0.5">
-                      {r === uploadLatestRound
-                        ? '고객이 이 차수의 안들 중에서 고릅니다'
-                        : '고객이 고른 안을 다듬은 다음 단계'}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {/* Mode switch buttons */}
-            <div className="flex items-center gap-2 p-1 bg-zinc-100 rounded-xl">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsFinalVersionUpload(false);
-                  if (newVersionSummary === '최종 시안') {
-                    setNewVersionSummary(`${uploadRound}차 수정안`);
-                  }
-                }}
-                className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${
-                  !isFinalVersionUpload
-                    ? 'bg-white text-zinc-900 shadow-sm'
-                    : 'text-zinc-500 hover:text-zinc-900'
-                }`}
-              >
-                수정안
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsFinalVersionUpload(true);
-                  if (!newVersionSummary || /^\d+차 수정안$/.test(newVersionSummary)) {
-                    setNewVersionSummary('최종 시안');
-                  }
-                }}
-                className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${
-                  isFinalVersionUpload
-                    ? 'bg-zinc-900 text-white shadow-sm'
-                    : 'text-zinc-500 hover:text-zinc-900'
-                }`}
-              >
-                최종 시안
-              </button>
-            </div>
-
-            <form onSubmit={handleAddVersion} className="space-y-4">
-              {/* File upload or direct URL */}
-              <div>
-                <label className="block text-xs font-bold text-zinc-700 mb-1">
-                  시안 이미지 첨부 (파일 선택 또는 이미지 주소 입력)
-                </label>
-                <div
-                  className={`space-y-2 rounded-xl transition-colors ${
-                    newVersionDragOver ? 'ring-2 ring-blue-500 bg-blue-50/60' : ''
-                  }`}
-                  onDragOver={(e) => {
-                    if (!isFileDrag(e)) return;
-                    e.preventDefault();
-                    e.dataTransfer.dropEffect = 'copy';
-                    if (!newVersionDragOver) setNewVersionDragOver(true);
-                  }}
-                  onDragLeave={(e) => {
-                    if (leftElement(e)) setNewVersionDragOver(false);
-                  }}
-                  onDrop={async (e) => {
-                    if (!isFileDrag(e)) return;
-                    e.preventDefault();
-                    setNewVersionDragOver(false);
-                    const file = imageFilesFrom(e.dataTransfer)[0];
-                    if (!file) {
-                      toast.error('이미지 파일만 올릴 수 있습니다.');
-                      return;
-                    }
-                    try {
-                      const compressed = await compressAndUpload(file, 1600, 1600, 0.82);
-                      setNewVersionImageUrl(compressed);
-                      toast.success('이미지를 올렸습니다.');
-                    } catch (err: any) {
-                      toast.error(err?.message || '이미지를 올리지 못했습니다. 다시 시도해 주세요.');
-                    }
-                  }}
-                >
-                  <p className="text-[11px] text-zinc-400">이미지 파일을 이 칸에 끌어다 놓아도 됩니다.</p>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      try {
-                        const compressed = await compressAndUpload(file, 1600, 1600, 0.82);
-                        setNewVersionImageUrl(compressed);
-                        toast.success('이미지를 올렸습니다.');
-                      } catch (err: any) {
-                        toast.error(err?.message || '이미지를 올리지 못했습니다. 다시 시도해 주세요.');
-                      } finally {
-                        if (e.target) e.target.value = '';
-                      }
-                    }}
-                    className="w-full text-xs text-zinc-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-zinc-100 file:text-zinc-800 hover:file:bg-zinc-200 cursor-pointer"
-                  />
-                  <input
-                    type="text"
-                    value={newVersionImageUrl.startsWith('data:') ? '' : newVersionImageUrl}
-                    onChange={(e) => setNewVersionImageUrl(e.target.value)}
-                    placeholder="data:image/... 또는 https://..."
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-zinc-200 font-mono"
-                  />
-                </div>
-              </div>
-
-              {/* Preview if image available */}
-              {newVersionImageUrl && (
-                <div className="p-3 bg-zinc-50 rounded-xl border border-zinc-200 flex items-center justify-center max-h-48 overflow-hidden">
-                  <img
-                    src={newVersionImageUrl}
-                    alt="미리보기"
-                    className="max-h-40 object-contain"
-                  />
-                </div>
-              )}
-
-              <div>
-                <label className="block text-xs font-bold text-zinc-700 mb-1">
-                  {isFinalVersionUpload ? '최종 시안 전달 사항' : '수정 반영 요약 내용'}
-                </label>
-                <textarea
-                  rows={2}
-                  value={newVersionSummary}
-                  onChange={(e) => setNewVersionSummary(e.target.value)}
-                  placeholder={
-                    isFinalVersionUpload
-                      ? '예: 최종 확정안 인쇄 규격 및 컬러값 적용 완료'
-                      : '예: 고객 요청에 따라 자간 및 심볼 곡률 보정'
-                  }
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-zinc-200"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-zinc-100">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setVersionTargetConcept(null);
-                    setIsFinalVersionUpload(false);
-                  }}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-zinc-600 hover:bg-zinc-100"
-                >
-                  취소
-                </button>
-                <button
-                  type="submit"
-                  className={`px-5 py-2 text-white rounded-xl text-xs font-bold shadow-sm transition-colors ${
-                    isFinalVersionUpload
-                      ? 'bg-zinc-900 hover:bg-zinc-800'
-                      : 'bg-blue-600 hover:bg-blue-700'
-                  }`}
-                >
-                  {isFinalVersionUpload ? '최종 시안 보내기' : '수정안 보내기'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <SlideViewerModal request={previewImage} onClose={() => setPreviewImage(null)} />
     </div>
   );
 }

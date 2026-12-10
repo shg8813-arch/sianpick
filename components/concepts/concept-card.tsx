@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { originalImage } from '@/lib/utils/rounds';
 import { Concept, Selection } from '@/types';
 import {
   CheckCircle2,
@@ -57,7 +58,6 @@ export function ConceptCard({
   const isSelected = Boolean(selection);
   const isFinalApproved = selection?.isFinal || false;
   const versions = concept.versions || [];
-  const latestVersion = versions.length > 0 ? versions[versions.length - 1] : null;
 
   return (
     <div
@@ -113,17 +113,6 @@ export function ConceptCard({
                 선택됨
               </span>
             )}
-            <span
-              className={`text-[10px] font-semibold px-2 py-0.5 shadow-sm ${
-                latestVersion && latestVersion.versionNumber > 1
-                  ? 'bg-blue-50 text-blue-800'
-                  : 'bg-zinc-100 text-zinc-700'
-              }`}
-            >
-              {latestVersion && latestVersion.versionNumber > 1
-                ? `${latestVersion.versionNumber}차 수정본`
-                : '1차 시안'}
-            </span>
             {commentCount > 0 && (
               <span className="flex items-center gap-1 px-2 py-0.5 bg-zinc-50 text-[11px] font-medium text-zinc-500">
                 <MessageSquare className="w-3 h-3 text-blue-500" />
@@ -153,7 +142,7 @@ export function ConceptCard({
           className="relative aspect-[16/10] bg-zinc-50/70 cursor-pointer overflow-hidden group/img mx-6 sm:mx-7 shadow-[0_2px_12px_rgba(0,0,0,0.02)]"
         >
           <img
-            src={concept.thumbnailUrl}
+            src={originalImage(concept)}
             alt={concept.title || `CONCEPT ${concept.displayOrder}`}
             className="w-full h-full object-contain p-4 group-hover/img:scale-105 transition-transform duration-500"
           />

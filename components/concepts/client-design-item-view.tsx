@@ -12,7 +12,7 @@ import {
   optionLabel,
   roundLabel,
 } from '@/lib/utils/rounds';
-import { Trophy, Check, RotateCcw, Palette, Compass, ExternalLink, ChevronRight } from 'lucide-react';
+import { Trophy, Check, RotateCcw, Palette, Compass, ExternalLink } from 'lucide-react';
 
 /** 큰 화면 보기에 넘길 그림 한 장 */
 export interface ViewerSlide {
@@ -140,7 +140,6 @@ export function ClientDesignItemView({
   onAddComment,
 }: ClientDesignItemViewProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [showCompare, setShowCompare] = useState(false);
   // 이미 고른 차수를 다시 열어 다른 안으로 바꾸는 중
   const [reopenRound, setReopenRound] = useState<number | null>(null);
 
@@ -167,40 +166,45 @@ export function ClientDesignItemView({
       ? lastRound
       : null;
 
-  // 결정된 단계들 (1차 + 결정된 수정 차수). 맨 마지막이 "지금 시안"
-  type Step = { key: string; stage: string; name: string; imageUrl: string; note?: string; isFinal?: boolean };
-  const steps: Step[] = [];
+  // 차수별 블록: 1차(고른 시안) → 2차 → 3차 … 차곡차곡 쌓인다. 이전 단계는 지워지지 않는다.
+  type Opt = { id: string; imageUrl: string; label: string; note?: string };
+  type Block = { key: string; title: string; options: Opt[]; pickedId: string | null; round?: DraftRound };
+  const blocks: Block[] = [];
   if (chosen) {
-    steps.push({
+    blocks.push({
       key: 'r1',
-      stage: '1차',
-      name: conceptLabel(chosen, concepts),
-      imageUrl: originalImage(chosen),
+      title: '1차 시안',
+      options: [{ id: chosen.id, imageUrl: originalImage(chosen), label: conceptLabel(chosen, concepts) }],
+      pickedId: chosen.id,
     });
     for (const r of rounds) {
-      if (!r.picked) continue;
-      if (choosingRound && r.number === choosingRound.number) continue;
-      steps.push({
-        key: r.picked.id,
-        stage: r.isFinal ? '최종' : `${r.number}차`,
-        name: optionLabel(r, r.picked) || (r.isFinal ? '' : '수정안'),
-        imageUrl: r.picked.imageUrl,
-        note: r.picked.changeSummary,
-        isFinal: r.isFinal,
+      blocks.push({
+        key: `r${r.number}`,
+        title: roundLabel(r),
+        options: r.options.map((o) => ({ id: o.id, imageUrl: o.imageUrl, label: optionLabel(r, o), note: o.changeSummary })),
+        pickedId: r.picked?.id || null,
+        round: r,
       });
     }
   }
-  const current = steps[steps.length - 1];
-  const previous = steps.length > 1 ? steps[steps.length - 2] : null;
-
-  const openSteps = (idx: number) =>
-    onOpenViewer({
-      slides: steps.map((s) => ({ id: s.key, imageUrl: s.imageUrl, label: `${s.stage} · ${s.name}`, description: s.note })),
-      index: idx,
-    });
+  const lastBlock = blocks[blocks.length - 1];
+  const earlierBlocks = blocks.slice(0, -1);
+  const current = lastBlock && !choosingRound ? lastBlock.options.find((o) => o.id === lastBlock.pickedId) : undefined;
+  const isFinalNow = Boolean(lastBlock?.round?.isFinal);
 
   const meaningfulNote = (note?: string) =>
     note && !/^(제?\d+차 (수정 )?(시안|수정안)|최종 (확정 )?시안( 납품본)?|v\d+ 수정본)$/.test(note.trim()) ? note : undefined;
+
+  const openBlock = (b: Block, id: string) =>
+    onOpenViewer({
+      slides: b.options.map((o) => ({
+        id: o.id,
+        imageUrl: o.imageUrl,
+        label: [b.title, o.label].filter(Boolean).join(' · '),
+        description: meaningfulNote(o.note),
+      })),
+      index: Math.max(0, b.options.findIndex((o) => o.id === id)),
+    });
 
   return (
     <section
@@ -274,46 +278,38 @@ export function ClientDesignItemView({
           </div>
         )
       ) : (
-        <div className="space-y-3.5">
-          {/* 지나온 과정: 1차 → 2차 → … (한 단계 이상 진행됐을 때만) */}
-          {(steps.length > 1 || choosingRound) && (
-            <ol className="flex items-center gap-1.5 overflow-x-auto pb-1 text-[11px]">
-              {steps.map((s, i) => (
-                <li key={s.key} className="flex items-center gap-1.5 shrink-0">
-                  {i > 0 && <ChevronRight className="w-3.5 h-3.5 text-zinc-300" />}
+        <div className="space-y-3">
+          {/* 지난 단계: 작게 남겨 둔다 (누르면 크게) */}
+          {earlierBlocks.map((b) => (
+            <div key={b.key} className="flex items-center gap-3 p-2.5 bg-white border border-zinc-100">
+              <span className="w-16 shrink-0 text-[11px] font-bold text-zinc-500">{b.title}</span>
+              <div className="flex items-center gap-1.5">
+                {b.options.map((o) => (
                   <button
+                    key={o.id}
                     type="button"
-                    onClick={() => openSteps(i)}
-                    className={`flex items-center gap-1.5 pl-1 pr-2 py-1 border transition-colors ${
-                      i === steps.length - 1 && !choosingRound
-                        ? 'border-zinc-900 bg-white text-zinc-900 font-bold'
-                        : 'border-zinc-200 bg-white/60 text-zinc-500 hover:text-zinc-900'
+                    onClick={() => openBlock(b, o.id)}
+                    className={`relative w-14 h-14 bg-zinc-50 overflow-hidden cursor-zoom-in ${
+                      o.id === b.pickedId ? 'ring-2 ring-zinc-900' : 'opacity-40 hover:opacity-80'
                     }`}
+                    aria-label={[b.title, o.label].filter(Boolean).join(' ')}
                   >
-                    <img src={s.imageUrl} alt="" className="w-7 h-7 object-contain bg-zinc-50" />
-                    <span>
-                      {s.stage} <span className="font-semibold">{s.name}</span>
-                    </span>
+                    <img src={o.imageUrl} alt="" className="w-full h-full object-contain" />
                   </button>
-                </li>
-              ))}
-              {choosingRound && (
-                <li className="flex items-center gap-1.5 shrink-0">
-                  <ChevronRight className="w-3.5 h-3.5 text-zinc-300" />
-                  <span className="px-2 py-2 border border-dashed border-blue-400 text-blue-700 font-bold">
-                    {roundLabel(choosingRound)} 고르는 중
-                  </span>
-                </li>
-              )}
-            </ol>
-          )}
+                ))}
+              </div>
+              <span className="text-xs text-zinc-600 truncate">
+                {b.options.find((o) => o.id === b.pickedId)?.label || ''}
+              </span>
+            </div>
+          ))}
 
-          {choosingRound ? (
-            /* N차 수정안이 여러 개 도착: 하나 고르기 */
-            <div className="space-y-2.5">
+          {choosingRound && lastBlock ? (
+            /* 이번 차수 안이 여러 개: 하나 고르기 */
+            <div className="space-y-2.5 pt-1">
               <div className="flex items-center justify-between gap-2 px-0.5">
                 <p className="text-sm font-bold text-zinc-900">
-                  {roundLabel(choosingRound)} {choosingRound.options.length}개 중 하나를 골라 주세요
+                  {lastBlock.title} {lastBlock.options.length}개 중 하나를 골라 주세요
                 </p>
                 {reopenRound !== null && (
                   <button
@@ -326,44 +322,35 @@ export function ClientDesignItemView({
                 )}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-6">
-                {choosingRound.options.map((v: ConceptVersion, idx) => {
-                  const isPicked = choosingRound.picked?.id === v.id;
+                {lastBlock.options.map((o) => {
+                  const isPicked = lastBlock.pickedId === o.id;
+                  const pickVersion = (id: string) =>
+                    run(id, async () => {
+                      await onSelectVersion(item.id, id);
+                      setReopenRound(null);
+                    });
                   return (
-                    <div key={v.id} className={isPicked ? 'ring-2 ring-zinc-900' : ''}>
+                    <div key={o.id} className={isPicked ? 'ring-2 ring-zinc-900' : ''}>
                       <OptionTile
-                        imageUrl={v.imageUrl}
-                        label={`${optionLabel(choosingRound, v)}${isPicked ? ' · 지금 선택' : ''}`}
-                        description={meaningfulNote(v.changeSummary)}
-                        picking={busyId === v.id}
-                        disabled={busyId !== null || isPicked}
+                        imageUrl={o.imageUrl}
+                        label={o.label}
+                        description={meaningfulNote(o.note)}
+                        picking={busyId === o.id}
+                        disabled={busyId !== null}
                         onOpen={() =>
                           onOpenViewer({
-                            slides: choosingRound.options.map((o) => ({
-                              id: o.id,
-                              imageUrl: o.imageUrl,
-                              label: `${roundLabel(choosingRound)} · ${optionLabel(choosingRound, o)}`,
-                              description: meaningfulNote(o.changeSummary),
+                            slides: lastBlock.options.map((x) => ({
+                              id: x.id,
+                              imageUrl: x.imageUrl,
+                              label: `${lastBlock.title} · ${x.label}`,
+                              description: meaningfulNote(x.note),
                             })),
-                            index: idx,
-                            pickedId: choosingRound.picked?.id,
-                            onPick: isApproved
-                              ? undefined
-                              : (id) =>
-                                  run(id, async () => {
-                                    await onSelectVersion(item.id, id);
-                                    setReopenRound(null);
-                                  }),
+                            index: lastBlock.options.indexOf(o),
+                            pickedId: lastBlock.pickedId,
+                            onPick: isApproved ? undefined : pickVersion,
                           })
                         }
-                        onPick={
-                          isApproved || isPicked
-                            ? undefined
-                            : () =>
-                                run(v.id, async () => {
-                                  await onSelectVersion(item.id, v.id);
-                                  setReopenRound(null);
-                                })
-                        }
+                        onPick={isApproved || isPicked ? undefined : () => pickVersion(o.id)}
                       />
                     </div>
                   );
@@ -371,43 +358,16 @@ export function ClientDesignItemView({
               </div>
             </div>
           ) : (
+            lastBlock &&
             current && (
-              /* 지금 시안 (가장 최근에 결정된 안) */
+              /* 지금 단계: 크게 */
               <div className="bg-white shadow-[0_12px_45px_rgba(0,0,0,0.035)] border border-zinc-100 overflow-hidden">
-                <div className="p-4 sm:p-6 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-100">
+                <div className="px-4 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-zinc-100">
+                  <h3 className="text-lg sm:text-xl font-extrabold text-zinc-900 tracking-tight">
+                    {lastBlock.title}
+                    {current.label && <span className="text-zinc-400"> · {current.label}</span>}
+                  </h3>
                   <div className="flex items-center gap-2 flex-wrap">
-                    {(current.isFinal || current.key === 'r1') && (
-                      <span
-                        className={`px-2 py-0.5 text-[11px] font-bold ${
-                          current.isFinal ? 'bg-zinc-900 text-white' : 'bg-emerald-50 text-emerald-800 border border-emerald-100'
-                        }`}
-                      >
-                        {current.isFinal ? '최종 시안' : '1차 선택'}
-                      </span>
-                    )}
-                    <h3 className="text-xl sm:text-2xl font-extrabold text-zinc-900 tracking-tight">
-                      {conceptLabel(chosen, concepts)}
-                      {current.key !== 'r1' && !current.isFinal && (
-                        <span className="text-zinc-400 font-bold"> · {current.stage} {current.name}</span>
-                      )}
-                      {current.isFinal && current.name && <span className="text-zinc-400 font-bold"> · {current.name}</span>}
-                    </h3>
-                  </div>
-
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {previous && (
-                      <button
-                        type="button"
-                        onClick={() => setShowCompare((v) => !v)}
-                        className={`px-3 py-1.5 text-xs font-semibold border transition-colors ${
-                          showCompare
-                            ? 'bg-zinc-900 text-white border-zinc-900'
-                            : 'bg-white text-zinc-700 border-zinc-200 hover:border-zinc-900'
-                        }`}
-                      >
-                        {showCompare ? '지금 시안만 보기' : '이전 단계와 비교'}
-                      </button>
-                    )}
                     {chosen.linkEnabled && chosen.linkUrl && (
                       <a
                         href={chosen.linkUrl}
@@ -420,14 +380,14 @@ export function ClientDesignItemView({
                       </a>
                     )}
                     {!isApproved &&
-                      (lastRound && lastRound.options.length > 1 ? (
+                      (lastBlock.options.length > 1 && lastBlock.round ? (
                         <button
                           type="button"
-                          onClick={() => setReopenRound(lastRound.number)}
+                          onClick={() => setReopenRound(lastBlock.round!.number)}
                           className="px-3 py-1.5 bg-white text-zinc-600 text-xs font-semibold border border-zinc-200 hover:border-zinc-900 hover:text-zinc-900 flex items-center gap-1.5"
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
-                          <span>{roundLabel(lastRound)} 다른 안으로</span>
+                          <span>다른 안으로 바꾸기</span>
                         </button>
                       ) : rounds.length === 0 ? (
                         <button
@@ -443,40 +403,18 @@ export function ClientDesignItemView({
                   </div>
                 </div>
 
-                {showCompare && previous ? (
-                  <div className="p-4 sm:p-6 bg-zinc-50/70 grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {[previous, current].map((s, i) => (
-                      <button
-                        key={s.key}
-                        type="button"
-                        onClick={() => openSteps(steps.length - 2 + i)}
-                        className={`bg-white border text-left overflow-hidden cursor-zoom-in ${
-                          i === 1 ? 'border-zinc-900' : 'border-zinc-200'
-                        }`}
-                      >
-                        <div className="px-3 py-2 border-b border-zinc-100 text-xs font-bold text-zinc-800">
-                          {i === 1 ? '지금' : '이전'} · {s.stage} {s.name}
-                        </div>
-                        <div className="p-4 flex items-center justify-center min-h-[240px]">
-                          <img src={s.imageUrl} alt="" className="max-h-60 max-w-full object-contain" />
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => openSteps(steps.length - 1)}
-                    className="relative block w-full aspect-[4/3] sm:aspect-[21/9] sm:max-h-96 bg-zinc-50/60 p-2 sm:p-6 cursor-zoom-in group overflow-hidden"
-                    aria-label="크게 보기"
-                  >
-                    <img
-                      src={current.imageUrl}
-                      alt={conceptLabel(chosen, concepts)}
-                      className="w-full h-full object-contain group-hover:scale-[1.01] transition-transform duration-300"
-                    />
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => openBlock(lastBlock, current.id)}
+                  className="relative block w-full aspect-[4/3] sm:aspect-[21/9] sm:max-h-96 bg-zinc-50/60 p-2 sm:p-6 cursor-zoom-in group overflow-hidden"
+                  aria-label="크게 보기"
+                >
+                  <img
+                    src={current.imageUrl}
+                    alt={lastBlock.title}
+                    className="w-full h-full object-contain group-hover:scale-[1.01] transition-transform duration-300"
+                  />
+                </button>
 
                 <div className="p-4 sm:p-6 pt-3 space-y-2">
                   {meaningfulNote(current.note) && (
@@ -484,20 +422,13 @@ export function ClientDesignItemView({
                       <strong>이번에 바뀐 점:</strong> {current.note}
                     </div>
                   )}
-                  {current.isFinal && !isApproved && (
-                    <p className="text-xs text-zinc-600">
-                      최종 시안입니다. 마음에 드시면 아래에서 최종 승인을 눌러 주세요.
-                    </p>
+                  {isFinalNow && !isApproved && (
+                    <p className="text-xs text-zinc-600">마음에 드시면 아래에서 최종 승인을 눌러 주세요.</p>
                   )}
-                  {!current.isFinal && rounds.length === 0 && !isApproved && (
-                    <p className="text-xs text-zinc-500">
-                      고칠 점을 아래에 남겨 주시면 디자이너가 다듬은 수정안을 이 자리에 올려 드려요.
-                    </p>
-                  )}
-                  {chosen.description && (
+                  {rounds.length === 0 && chosen.description && (
                     <p className="text-xs sm:text-sm text-zinc-600 leading-relaxed font-light">{chosen.description}</p>
                   )}
-                  {(chosen.colorFontDescription || chosen.usageRecommendation) && (
+                  {rounds.length === 0 && (chosen.colorFontDescription || chosen.usageRecommendation) && (
                     <div className="pt-2.5 border-t border-zinc-100 grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-zinc-500">
                       {chosen.colorFontDescription && (
                         <div className="flex items-start gap-1.5">
