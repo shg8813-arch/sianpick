@@ -7,6 +7,7 @@ import { UploadCloud, Image as ImageIcon, Sparkles, Loader2, Tag, Link as LinkIc
 import { generateBrandMockupSvg } from '@/lib/utils/svg-generator';
 import { compressAndUpload } from '@/lib/utils/image-upload';
 import { toast } from 'sonner';
+import { isFileDrag, imageFilesFrom, leftElement } from '@/lib/utils/file-drop';
 
 interface ConceptFormModalProps {
   isOpen: boolean;
@@ -56,6 +57,7 @@ export function ConceptFormModal({
   const [linkUrl, setLinkUrl] = useState(initialData?.linkUrl || '');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isCompressing, setIsCompressing] = useState(false);
+  const [isDragOver, setIsDragOver] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -102,8 +104,26 @@ export function ConceptFormModal({
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    if (e.target) e.target.value = '';
     if (!file) return;
+    await uploadFile(file);
+  };
 
+  // 컴퓨터에서 이미지를 끌어다 놓은 경우
+  const handleDrop = async (e: React.DragEvent) => {
+    if (!isFileDrag(e)) return;
+    e.preventDefault();
+    setIsDragOver(false);
+    if (isCompressing) return;
+    const file = imageFilesFrom(e.dataTransfer)[0];
+    if (!file) {
+      toast.error('이미지 파일만 업로드할 수 있습니다.');
+      return;
+    }
+    await uploadFile(file);
+  };
+
+  const uploadFile = async (file: File) => {
     if (!file.type.startsWith('image/')) {
       toast.error('이미지 파일만 업로드할 수 있습니다.');
       return;
@@ -118,7 +138,6 @@ export function ConceptFormModal({
       toast.error(err?.message || '이미지를 올리지 못했습니다. 다시 시도해 주세요.');
     } finally {
       setIsCompressing(false);
-      if (e.target) e.target.value = '';
     }
   };
 
@@ -206,12 +225,35 @@ export function ConceptFormModal({
             대표 시안 이미지 <span className="text-rose-500">*</span>
           </label>
 
-          <div className="flex flex-col sm:flex-row gap-3 items-start">
-            <div className="w-full sm:w-44 h-32 rounded-xl border-2 border-dashed border-zinc-300 bg-zinc-50 flex items-center justify-center overflow-hidden flex-shrink-0 relative group">
+          <div
+            className="flex flex-col sm:flex-row gap-3 items-start"
+            onDragOver={(e) => {
+              if (!isFileDrag(e)) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'copy';
+              if (!isDragOver) setIsDragOver(true);
+            }}
+            onDragLeave={(e) => {
+              if (leftElement(e)) setIsDragOver(false);
+            }}
+            onDrop={handleDrop}
+          >
+            <div
+              onClick={() => !isCompressing && fileInputRef.current?.click()}
+              className={`w-full sm:w-44 h-32 rounded-xl border-2 border-dashed flex items-center justify-center overflow-hidden flex-shrink-0 relative group cursor-pointer transition-colors ${
+                isDragOver ? 'border-blue-500 bg-blue-50' : 'border-zinc-300 bg-zinc-50'
+              }`}
+              title="클릭하거나 이미지를 끌어다 놓으세요"
+            >
               {isCompressing ? (
                 <div className="text-center p-3 text-blue-600 flex flex-col items-center gap-1.5">
                   <Loader2 className="w-6 h-6 animate-spin" />
                   <span className="text-[11px] font-semibold">이미지 최적화 중...</span>
+                </div>
+              ) : isDragOver ? (
+                <div className="text-center p-3 text-blue-600 flex flex-col items-center gap-1.5 pointer-events-none">
+                  <UploadCloud className="w-6 h-6" />
+                  <span className="text-[11px] font-semibold">놓으면 바로 올라가요</span>
                 </div>
               ) : thumbnailUrl ? (
                 <img
@@ -222,7 +264,7 @@ export function ConceptFormModal({
               ) : (
                 <div className="text-center p-3 text-zinc-400">
                   <ImageIcon className="w-6 h-6 mx-auto mb-1 opacity-60" />
-                  <span className="text-[11px]">미리보기</span>
+                  <span className="text-[11px]">여기로 이미지를<br />끌어다 놓으세요</span>
                 </div>
               )}
             </div>
