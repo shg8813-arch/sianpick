@@ -12,7 +12,7 @@ import {
   optionLabel,
   roundLabel,
 } from '@/lib/utils/rounds';
-import { Trophy, Check, RotateCcw, Palette, Compass, ExternalLink } from 'lucide-react';
+import { Trophy, Check, RotateCcw, Palette, Compass, ExternalLink, Image as ImageIcon } from 'lucide-react';
 
 /** 큰 화면 보기에 넘길 그림 한 장 */
 export interface ViewerSlide {
@@ -47,6 +47,8 @@ interface ClientDesignItemViewProps {
   onRequestCancelSelection: (item: DesignItem, candidateConcept: Concept) => void;
   /** 여러 개 고른 항목에서 하나만 빼기 */
   onUnselectConcept: (conceptId: string) => Promise<void> | void;
+  /** 레퍼런스와 비교 창 열기 (레퍼런스가 있을 때만 버튼이 보인다) */
+  onOpenReferences?: () => void;
   onAddComment: (data: {
     conceptId: string;
     content: string;
@@ -415,6 +417,7 @@ export function ClientDesignItemView({
   onOpenViewer,
   onRequestCancelSelection,
   onUnselectConcept,
+  onOpenReferences,
   onAddComment,
 }: ClientDesignItemViewProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -479,6 +482,17 @@ export function ClientDesignItemView({
           )}
         </div>
 
+        <div className="flex items-center gap-2">
+        {onOpenReferences && (item.referenceImages || []).length > 0 && (
+          <button
+            type="button"
+            onClick={onOpenReferences}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-semibold border border-zinc-200 transition-colors"
+          >
+            <ImageIcon className="w-3.5 h-3.5 text-zinc-500" />
+            <span>레퍼런스와 비교</span>
+          </button>
+        )}
         {canRunWorldcup && picks.length === 0 && (
           <Link
             href={`/share/${shareToken}/worldcup?itemId=${item.id}`}
@@ -488,6 +502,7 @@ export function ClientDesignItemView({
             <span>시안 월드컵</span>
           </Link>
         )}
+        </div>
       </div>
 
       {picks.length === 0 ? (

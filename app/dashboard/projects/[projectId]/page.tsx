@@ -14,6 +14,7 @@ import { SlideViewerModal } from '@/components/shared/slide-viewer-modal';
 import type { ViewerRequest } from '@/components/concepts/client-design-item-view';
 import { RevisionUploadModal, RevisionUploadRequest } from '@/components/revisions/revision-upload-modal';
 import { RevisionRoundsPanel } from '@/components/revisions/revision-rounds-panel';
+import { ReferenceCompareModal, buildCompareDrafts } from '@/components/references/reference-compare-modal';
 import { Project, Concept, PinComment, RevisionStatus, ProjectStatus, DesignItem, Selection as ClientSelection } from '@/types';
 import { getProjectRepository } from '@/lib/repositories';
 import { compressAndUpload } from '@/lib/utils/image-upload';
@@ -55,6 +56,7 @@ import {
   UploadCloud,
   Loader2,
   Images,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ProjectEstimateEditor } from '@/components/projects/project-estimate-editor';
@@ -102,6 +104,8 @@ export default function ProjectDetailPage() {
   // 컴퓨터에서 파일을 끌어와 올려둔 항목 (놓으면 그 항목에 일괄 등록)
   const [fileDragItemId, setFileDragItemId] = useState<string | null>(null);
   const [previewImage, setPreviewImage] = useState<ViewerRequest | null>(null);
+  // 레퍼런스 비교 창을 연 항목
+  const [refItemId, setRefItemId] = useState<string | null>(null);
   // 항목 이름·설명을 고치는 중인 항목 (그동안은 카드 끌기를 끈다)
   const [textEditingItemId, setTextEditingItemId] = useState<string | null>(null);
 
@@ -237,6 +241,37 @@ export default function ProjectDetailPage() {
       await loadProject();
     } catch {
       toast.error('항목 설정 변경 중 오류가 발생했습니다.');
+    }
+  };
+
+  // 레퍼런스 이미지 넣기·빼기
+  const handleAddReferences = async (item: DesignItem, files: File[]) => {
+    if (!project) return;
+    try {
+      const added = [];
+      for (const f of files) {
+        const url = await compressAndUpload(f, 1600, 1600, 0.82);
+        added.push({ id: `ref-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, imageUrl: url, addedAt: new Date().toISOString() });
+      }
+      const repo = getProjectRepository();
+      await repo.updateDesignItem(project.id, item.id, { referenceImages: [...(item.referenceImages || []), ...added] });
+      toast.success(`레퍼런스 ${added.length}개를 넣었습니다.`);
+      await loadProject();
+    } catch (err: any) {
+      toast.error(err?.message || '레퍼런스를 올리지 못했습니다. 다시 시도해 주세요.');
+    }
+  };
+
+  const handleRemoveReference = async (item: DesignItem, refId: string) => {
+    if (!project) return;
+    try {
+      const repo = getProjectRepository();
+      await repo.updateDesignItem(project.id, item.id, {
+        referenceImages: (item.referenceImages || []).filter((r) => r.id !== refId),
+      });
+      await loadProject();
+    } catch {
+      toast.error('레퍼런스를 빼지 못했습니다. 다시 시도해 주세요.');
     }
   };
 
@@ -1207,6 +1242,17 @@ export default function ProjectDetailPage() {
                                 <span>{isWorldcupOn ? '월드컵 활성' : '월드컵 꺼짐'}</span>
                               </button>
 
+                              {/* 레퍼런스: 평소엔 숫자만, 누르면 시안과 나란히 비교 */}
+                              <button
+                                type="button"
+                                onClick={() => setRefItemId(item.id)}
+                                className="text-xs font-semibold px-2.5 py-0.5 rounded-full border bg-white text-zinc-600 border-zinc-200 hover:border-zinc-900 hover:text-zinc-900 flex items-center gap-1"
+                                title="고객이 보내 준 참고 이미지를 넣고 시안과 비교합니다"
+                              >
+                                <ImageIcon className="w-3 h-3" />
+                                <span>레퍼런스 {(item.referenceImages || []).length}</span>
+                              </button>
+
                               {/* 고객이 고를 수 있는 시안 수 */}
                               {itemConcepts.length > 1 && (
                                 <label
@@ -2006,6 +2052,20 @@ export default function ProjectDetailPage() {
       />
 
       <SlideViewerModal request={previewImage} onClose={() => setPreviewImage(null)} />
+      {(() => {
+        const refItem = designItems.find((i) => i.id === refItemId);
+        return (
+          <ReferenceCompareModal
+            open={Boolean(refItem)}
+            title={refItem?.name || ''}
+            references={refItem?.referenceImages || []}
+            drafts={refItem ? buildCompareDrafts(concepts.filter((c) => c.itemId === refItem.id), selections, concepts) : []}
+            onClose={() => setRefItemId(null)}
+            onAdd={refItem ? (files) => handleAddReferences(refItem, files) : undefined}
+            onRemove={refItem ? (id) => handleRemoveReference(refItem, id) : undefined}
+          />
+        );
+      })()}
     </div>
   );
 }

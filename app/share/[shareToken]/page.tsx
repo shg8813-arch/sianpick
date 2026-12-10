@@ -8,6 +8,7 @@ import { getProjectRepository } from '@/lib/repositories';
 import { ClientDesignItemView, ViewerRequest } from '@/components/concepts/client-design-item-view';
 import { FloatingQuickNavigator } from '@/components/concepts/floating-quick-navigator';
 import { SlideViewerModal } from '@/components/shared/slide-viewer-modal';
+import { ReferenceCompareModal, buildCompareDrafts } from '@/components/references/reference-compare-modal';
 import { ConfirmationModal } from '@/components/shared/confirmation-modal';
 import { FinalApprovalModal } from '@/components/revisions/final-approval-modal';
 import { getProjectStatusLabel, formatDateTimeKR } from '@/lib/utils/format';
@@ -34,6 +35,7 @@ export default function ClientSharePage() {
 
   // Viewer Modal State (scoped to the clicked design item concepts)
   const [viewerRequest, setViewerRequest] = useState<ViewerRequest | null>(null);
+  const [refItemId, setRefItemId] = useState<string | null>(null);
 
   // Modals state
   const [isApprovalModalOpen, setIsApprovalModalOpen] = useState(false);
@@ -409,6 +411,7 @@ export default function ClientSharePage() {
               onOpenViewer={handleOpenViewer}
               onRequestCancelSelection={handleRequestCancelSelection}
               onUnselectConcept={handleUnselectConcept}
+              onOpenReferences={() => setRefItemId(item.id)}
               onAddComment={handleAddComment}
             />
           ))}
@@ -452,6 +455,18 @@ export default function ClientSharePage() {
 
       {/* Concept Detail Viewer Modal (Detail view with mobile slide and selection) */}
       <SlideViewerModal request={viewerRequest} onClose={() => setViewerRequest(null)} />
+      {(() => {
+        const refItem = designItems.find((i) => i.id === refItemId);
+        return (
+          <ReferenceCompareModal
+            open={Boolean(refItem)}
+            title={refItem?.name || ''}
+            references={refItem?.referenceImages || []}
+            drafts={refItem ? buildCompareDrafts(concepts.filter((c) => c.itemId === refItem.id), selections, concepts) : []}
+            onClose={() => setRefItemId(null)}
+          />
+        );
+      })()}
 
       {/* Confirmation Modal for Selection Cancellation */}
       {cancelTarget && (

@@ -84,8 +84,15 @@ export interface DesignItem {
   displayOrder: number;
   worldcupEnabled?: boolean; // 디자인 항목별 월드컵 활성화 여부
   maxPicks?: number; // 고객이 이 항목에서 고를 수 있는 1차 시안 수 (기본 1)
+  referenceImages?: ReferenceImage[]; // 고객이 보내 준 참고 이미지 (필요할 때 시안과 나란히 비교)
   createdAt: string;
   concepts?: Concept[];
+}
+
+export interface ReferenceImage {
+  id: string;
+  imageUrl: string;
+  addedAt: string;
 }
 
 export interface ConceptImage {
