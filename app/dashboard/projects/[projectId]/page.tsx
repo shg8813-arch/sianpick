@@ -1260,17 +1260,21 @@ export default function ProjectDetailPage() {
                                   title="고객이 이 항목에서 고를 수 있는 1차 시안 수"
                                 >
                                   <span>고객 선택</span>
-                                  <select
-                                    value={itemMaxPicks}
-                                    onChange={(e) => handleChangeMaxPicks(item, Number(e.target.value))}
-                                    className="bg-transparent font-bold text-zinc-900 outline-none cursor-pointer"
-                                  >
-                                    {Array.from({ length: Math.min(5, itemConcepts.length) }, (_, i) => i + 1).map((n) => (
-                                      <option key={n} value={n}>
-                                        {n}개
-                                      </option>
-                                    ))}
-                                  </select>
+                                  <input
+                                    key={itemMaxPicks}
+                                    type="number"
+                                    min={1}
+                                    max={itemConcepts.length}
+                                    defaultValue={itemMaxPicks}
+                                    onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+                                    onBlur={(e) => {
+                                      const n = Math.min(itemConcepts.length, Math.max(1, Math.round(Number(e.target.value) || 1)));
+                                      e.target.value = String(n);
+                                      if (n !== itemMaxPicks) handleChangeMaxPicks(item, n);
+                                    }}
+                                    className="w-9 bg-transparent font-bold text-zinc-900 text-center outline-none border-b border-zinc-300 focus:border-zinc-900"
+                                  />
+                                  <span>개</span>
                                 </label>
                               )}
                             </div>
