@@ -111,8 +111,12 @@ export default function ClientSummaryPage() {
   const statusInfo = getProjectStatusLabel(project.status);
 
   // Group candidate concept per design item
-  const itemCandidatePairs = designItems.map((item) => {
-    const sel = selections.find((s) => s.itemId === item.id);
+  // 한 항목에서 시안을 여러 개 고를 수 있어서, 고른 시안마다 카드 한 장
+  const itemCandidatePairs = designItems.flatMap((item) => {
+    const sels = selections.filter((s) => s.itemId === item.id && concepts.some((c) => c.id === s.conceptId));
+    return (sels.length > 0 ? sels : [undefined]).map((sel) => pairFor(item, sel));
+  });
+  function pairFor(item: (typeof designItems)[number], sel: (typeof selections)[number] | undefined) {
     const chosenConcept = sel ? concepts.find((c) => c.id === sel.conceptId) : null;
     const cur = chosenConcept ? currentDraft(chosenConcept, sel) : null;
     const rounds = draftRounds(chosenConcept, sel);
@@ -127,9 +131,9 @@ export default function ClientSummaryPage() {
       isFinal: Boolean(round?.isFinal),
       awaitingChoice: Boolean(last && !last.picked),
     };
-  });
+  }
 
-  const selectedCount = itemCandidatePairs.filter((p) => p.concept !== null && p.concept !== undefined).length;
+  const selectedCount = new Set(itemCandidatePairs.filter((p) => p.concept).map((p) => p.item.id)).size;
   const isAllSelected =
     designItems.length > 0 &&
     selectedCount === designItems.length &&
@@ -265,7 +269,7 @@ export default function ClientSummaryPage() {
 
               return (
                 <div
-                  key={item.id}
+                  key={`${item.id}-${concept?.id || 'none'}`}
                   className={`bg-white flex flex-col justify-between transition-all ${
                     isSelected
                       ? 'shadow-[0_12px_45px_rgba(0,0,0,0.045)]'

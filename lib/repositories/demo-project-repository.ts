@@ -1186,15 +1186,20 @@ export class DemoProjectRepository implements IProjectRepository {
     if (!project) throw new Error('프로젝트를 찾을 수 없습니다.');
 
     const selections = project.selections || [];
-    let existingIdx = -1;
-    if (itemId) {
-      existingIdx = selections.findIndex((s) => s.itemId === itemId);
-    } else {
-      existingIdx = selections.findIndex((s) => s.conceptId === conceptId);
-    }
-
     const concept = project.concepts?.find((c) => c.id === conceptId);
     const targetItemId = itemId || concept?.itemId;
+    const item = project.designItems?.find((d) => d.id === targetItemId);
+    const maxPicks = Math.max(1, item?.maxPicks || 1);
+    const itemSelections = selections.filter((s) => targetItemId && s.itemId === targetItemId);
+
+    // 이미 고른 시안이면 그 선택을 갱신, 한 개만 고르는 항목이면 기존 선택을 바꾼다.
+    // 여러 개 고르는 항목은 자리가 남아 있을 때만 새로 더한다.
+    let existingIdx = selections.findIndex((s) => s.conceptId === conceptId);
+    if (existingIdx < 0 && maxPicks === 1 && itemSelections.length > 0) {
+      existingIdx = selections.indexOf(itemSelections[0]);
+    } else if (existingIdx < 0 && itemSelections.length >= maxPicks) {
+      throw new Error(`이 항목은 ${maxPicks}개까지 고를 수 있어요. 고른 시안 하나를 먼저 빼 주세요.`);
+    }
 
     if (existingIdx >= 0) {
       const sameConcept = selections[existingIdx].conceptId === conceptId;
@@ -1234,12 +1239,25 @@ export class DemoProjectRepository implements IProjectRepository {
     }
   }
 
+  async unselectConcept(projectId: string, conceptId: string): Promise<void> {
+    const projects = this.getStorage();
+    const project = projects.find((p) => p.id === projectId);
+    if (!project) throw new Error('프로젝트를 찾을 수 없습니다.');
+    project.selections = (project.selections || []).filter((s) => s.conceptId !== conceptId);
+    project.comments = (project.comments || []).filter((c) => c.conceptId !== conceptId);
+    const concept = project.concepts?.find((c) => c.id === conceptId);
+    await this.logActivity(projectId, 'concept_unselect', `고객이 "${concept?.title || '시안'}" 선택을 뺐습니다.`);
+    this.saveStorage(projects);
+  }
+
   async selectVersion(projectId: string, itemId: string, versionId: string): Promise<Selection> {
     const projects = this.getStorage();
     const project = projects.find((p) => p.id === projectId);
     if (!project) throw new Error('프로젝트를 찾을 수 없습니다.');
 
-    const sel = (project.selections || []).find((s) => s.itemId === itemId);
+    // 수정안이 속한 시안의 선택을 찾는다 (한 항목에서 여러 시안을 골랐을 수 있음)
+    const owner = project.concepts?.find((c) => c.versions?.some((v) => v.id === versionId));
+    const sel = (project.selections || []).find((s) => s.itemId === itemId && s.conceptId === owner?.id);
     if (!sel) throw new Error('먼저 1차 시안을 골라 주세요.');
     const concept = project.concepts?.find((c) => c.id === sel.conceptId);
     const version = concept?.versions?.find((v) => v.id === versionId);

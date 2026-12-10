@@ -275,6 +275,10 @@ export class SupabaseProjectRepository implements IProjectRepository {
     return this.fallbackRepo.updateSelection(projectId, conceptId, selectionType, reason, itemId);
   }
 
+  async unselectConcept(projectId: string, conceptId: string): Promise<void> {
+    return this.fallbackRepo.unselectConcept(projectId, conceptId);
+  }
+
   async selectVersion(projectId: string, itemId: string, versionId: string): Promise<Selection> {
     return this.fallbackRepo.selectVersion(projectId, itemId, versionId);
   }
