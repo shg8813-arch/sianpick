@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { originalImage } from '@/lib/utils/rounds';
 import { Concept, Selection } from '@/types';
 import {
   CheckCircle2,
@@ -153,7 +154,7 @@ export function ConceptCard({
           className="relative aspect-[16/10] bg-zinc-50/70 cursor-pointer overflow-hidden group/img mx-6 sm:mx-7 shadow-[0_2px_12px_rgba(0,0,0,0.02)]"
         >
           <img
-            src={concept.thumbnailUrl}
+            src={originalImage(concept)}
             alt={concept.title || `CONCEPT ${concept.displayOrder}`}
             className="w-full h-full object-contain p-4 group-hover/img:scale-105 transition-transform duration-500"
           />

@@ -1051,7 +1051,7 @@ export class DemoProjectRepository implements IProjectRepository {
     };
 
     concept.versions = [...currentVersions, newVersion];
-    concept.thumbnailUrl = data.imageUrl;
+    // 1차 시안 이미지(thumbnailUrl)는 그대로 둔다. 수정안은 versions 에만 쌓인다.
     concept.updatedAt = new Date().toISOString();
 
     const activityMessage = isFinalVersion

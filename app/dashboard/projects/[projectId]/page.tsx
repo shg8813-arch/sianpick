@@ -22,7 +22,7 @@ import {
 } from '@/lib/utils/format';
 import { getProjectProgress } from '@/lib/utils/project-progress';
 import { conceptLabel, versionLabel } from '@/lib/utils/concept-label';
-import { draftRounds, optionLabel, roundLabel, suggestedUploadRound } from '@/lib/utils/rounds';
+import { currentDraft, draftRounds, optionLabel, originalImage, roundLabel, suggestedUploadRound } from '@/lib/utils/rounds';
 import {
   ArrowLeft,
   Copy,
@@ -541,7 +541,7 @@ export default function ProjectDetailPage() {
     const { latest, latestDecided } = suggestedUploadRound(concept, sel);
     const round = latestDecided ? latest + 1 : latest;
     setVersionTargetConcept(concept);
-    setNewVersionImageUrl(concept.thumbnailUrl);
+    setNewVersionImageUrl('');
     setIsFinalVersionUpload(final);
     setUploadLatestRound(latest);
     setUploadRound(round);
@@ -551,7 +551,11 @@ export default function ProjectDetailPage() {
   // Submit new concept version (수정 시안 또는 최종 시안 등록)
   const handleAddVersion = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!versionTargetConcept || !newVersionImageUrl) return;
+    if (!versionTargetConcept) return;
+    if (!newVersionImageUrl) {
+      toast.error('수정안 이미지를 먼저 올려 주세요.');
+      return;
+    }
 
     try {
       const repo = getProjectRepository();
@@ -859,7 +863,7 @@ export default function ProjectDetailPage() {
                             >
                               <div className="aspect-square rounded-lg overflow-hidden flex items-center justify-center mb-1 bg-zinc-100">
                                 <img
-                                  src={c.thumbnailUrl}
+                                  src={originalImage(c)}
                                   alt={c.title}
                                   className="w-full h-full object-contain p-1 group-hover:scale-105 transition-transform"
                                 />
@@ -950,7 +954,7 @@ export default function ProjectDetailPage() {
                       >
                         {selConcept && (
                           <img
-                            src={selConcept.thumbnailUrl}
+                            src={currentDraft(selConcept, sel).imageUrl}
                             alt=""
                             className="w-12 h-12 rounded-lg object-contain bg-white border border-blue-200"
                           />
@@ -1262,7 +1266,7 @@ export default function ProjectDetailPage() {
                               <div className="p-4 bg-blue-50/80 border border-blue-200 rounded-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                                 <div className="flex items-center gap-3">
                                   <img
-                                    src={selectedConcept.thumbnailUrl}
+                                    src={currentDraft(selectedConcept, itemSelection).imageUrl}
                                     alt=""
                                     className="w-12 h-12 rounded-xl object-contain bg-white border border-blue-200 shrink-0"
                                   />
