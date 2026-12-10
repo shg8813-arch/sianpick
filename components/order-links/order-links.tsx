@@ -57,15 +57,15 @@ export function OrderLinksEditor({
   };
 
   return (
-    <div className="flex items-center gap-1.5 flex-wrap text-xs">
+    <div className="flex items-center gap-1.5 flex-wrap text-[13.8px]">
       <span className="inline-flex items-center gap-1 text-zinc-500 font-semibold mr-0.5">
-        <ShoppingCart className="w-3.5 h-3.5" />
+        <ShoppingCart className="w-4 h-4" />
         발주 링크
       </span>
       {links.map((l) => (
-        <span key={l.id} className="group inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-full bg-zinc-100 text-zinc-700">
+        <span key={l.id} className="group inline-flex items-center gap-1 pl-2.5 pr-1 py-[3px] rounded-full bg-zinc-100 text-zinc-700">
           <a href={l.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-blue-700" title={l.url}>
-            <ExternalLink className="w-3 h-3" />
+            <ExternalLink className="w-[14px] h-[14px]" />
             {orderLinkName(l)}
           </a>
           <button
@@ -74,7 +74,7 @@ export function OrderLinksEditor({
             className="p-0.5 text-zinc-400 hover:text-rose-600"
             aria-label="링크 빼기"
           >
-            <X className="w-3 h-3" />
+            <X className="w-[14px] h-[14px]" />
           </button>
         </span>
       ))}
@@ -90,7 +90,7 @@ export function OrderLinksEditor({
               if (e.key === 'Escape') setAdding(false);
             }}
             placeholder="발주 사이트 주소"
-            className="w-48 px-2 py-0.5 border border-zinc-300 rounded-md outline-none focus:border-zinc-900"
+            className="w-56 px-2 py-1 border border-zinc-300 rounded-md outline-none focus:border-zinc-900"
           />
           <input
             value={label}
@@ -100,9 +100,9 @@ export function OrderLinksEditor({
               if (e.key === 'Escape') setAdding(false);
             }}
             placeholder="이름 (선택)"
-            className="w-24 px-2 py-0.5 border border-zinc-300 rounded-md outline-none focus:border-zinc-900"
+            className="w-28 px-2 py-1 border border-zinc-300 rounded-md outline-none focus:border-zinc-900"
           />
-          <button type="button" onClick={add} className="px-2 py-0.5 rounded-md bg-zinc-900 text-white font-semibold">
+          <button type="button" onClick={add} className="px-2.5 py-1 rounded-md bg-zinc-900 text-white font-semibold">
             넣기
           </button>
           <button type="button" onClick={() => setAdding(false)} className="px-1.5 py-0.5 text-zinc-400 hover:text-zinc-800">
@@ -114,9 +114,9 @@ export function OrderLinksEditor({
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full border border-dashed border-zinc-300 text-zinc-500 hover:text-zinc-900 hover:border-zinc-900"
+          className="inline-flex items-center gap-0.5 px-2.5 py-[3px] rounded-full border border-dashed border-zinc-300 text-zinc-500 hover:text-zinc-900 hover:border-zinc-900"
         >
-          <Plus className="w-3 h-3" />
+          <Plus className="w-[14px] h-[14px]" />
           추가
         </button>
       )}
@@ -127,7 +127,7 @@ export function OrderLinksEditor({
             type="checkbox"
             checked={isPublic}
             onChange={(e) => onChange({ orderLinksPublic: e.target.checked })}
-            className="accent-zinc-900"
+            className="accent-zinc-900 w-4 h-4"
           />
           고객에게 공개
         </label>
