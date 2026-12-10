@@ -133,6 +133,8 @@ export interface IProjectRepository {
   ): Promise<Selection>;
   /** 수정안 차수에서 고객이 안 하나를 고른다 */
   selectVersion(projectId: string, itemId: string, versionId: string): Promise<Selection>;
+  /** 여러 개 고른 항목에서 시안 하나만 빼기 */
+  unselectConcept(projectId: string, conceptId: string): Promise<void>;
   cancelItemSelection(
     projectId: string,
     itemId: string

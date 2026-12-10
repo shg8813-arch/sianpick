@@ -14,7 +14,7 @@ import { SlideViewerModal } from '@/components/shared/slide-viewer-modal';
 import type { ViewerRequest } from '@/components/concepts/client-design-item-view';
 import { RevisionUploadModal, RevisionUploadRequest } from '@/components/revisions/revision-upload-modal';
 import { RevisionRoundsPanel } from '@/components/revisions/revision-rounds-panel';
-import { Project, Concept, PinComment, RevisionStatus, ProjectStatus, DesignItem } from '@/types';
+import { Project, Concept, PinComment, RevisionStatus, ProjectStatus, DesignItem, Selection as ClientSelection } from '@/types';
 import { getProjectRepository } from '@/lib/repositories';
 import { compressAndUpload } from '@/lib/utils/image-upload';
 import { isFileDrag, imageFilesFrom, leftElement } from '@/lib/utils/file-drop';
@@ -234,6 +234,18 @@ export default function ProjectDetailPage() {
         worldcupEnabled: updatedStatus,
       });
       toast.success(`[${item.name}] 월드컵 기능이 ${updatedStatus ? '활성화' : '비활성화'}되었습니다.`);
+      await loadProject();
+    } catch {
+      toast.error('항목 설정 변경 중 오류가 발생했습니다.');
+    }
+  };
+
+  // 고객이 이 항목에서 고를 수 있는 1차 시안 수
+  const handleChangeMaxPicks = async (item: DesignItem, maxPicks: number) => {
+    try {
+      const repo = getProjectRepository();
+      await repo.updateDesignItem(project.id, item.id, { maxPicks });
+      toast.success(`[${item.name}] 고객이 시안을 ${maxPicks}개까지 고를 수 있어요.`);
       await loadProject();
     } catch {
       toast.error('항목 설정 변경 중 오류가 발생했습니다.');
@@ -1078,8 +1090,12 @@ export default function ProjectDetailPage() {
               ) : (
                 designItems.map((item, index) => {
                   const itemConcepts = concepts.filter((c) => c.itemId === item.id);
-                  const itemSel = selections.find((x) => x.itemId === item.id) || null;
-                  const itemSelectedConcept = itemSel ? itemConcepts.find((c) => c.id === itemSel.conceptId) || null : null;
+                  // 고객이 고른 1차 시안들 (항목 설정에 따라 여러 개일 수 있음)
+                  const itemPicks = selections
+                    .filter((x) => x.itemId === item.id)
+                    .map((sel) => ({ sel, concept: itemConcepts.find((c) => c.id === sel.conceptId) }))
+                    .filter((p): p is { sel: ClientSelection; concept: Concept } => Boolean(p.concept));
+                  const itemMaxPicks = Math.max(1, item.maxPicks || 1);
                   const itemFeedbacks = comments
                     .filter(
                       (c) =>
@@ -1190,6 +1206,27 @@ export default function ProjectDetailPage() {
                                 <Trophy className="w-3 h-3 text-amber-600" />
                                 <span>{isWorldcupOn ? '월드컵 활성' : '월드컵 꺼짐'}</span>
                               </button>
+
+                              {/* 고객이 고를 수 있는 시안 수 */}
+                              {itemConcepts.length > 1 && (
+                                <label
+                                  className="text-xs font-semibold px-2.5 py-0.5 rounded-full border bg-white text-zinc-600 border-zinc-200 flex items-center gap-1"
+                                  title="고객이 이 항목에서 고를 수 있는 1차 시안 수"
+                                >
+                                  <span>고객 선택</span>
+                                  <select
+                                    value={itemMaxPicks}
+                                    onChange={(e) => handleChangeMaxPicks(item, Number(e.target.value))}
+                                    className="bg-transparent font-bold text-zinc-900 outline-none cursor-pointer"
+                                  >
+                                    {Array.from({ length: Math.min(5, itemConcepts.length) }, (_, i) => i + 1).map((n) => (
+                                      <option key={n} value={n}>
+                                        {n}개
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
+                              )}
                             </div>
                             <div className="text-xs text-zinc-500 mt-1">
                               <InlineEditText
@@ -1314,57 +1351,65 @@ export default function ProjectDetailPage() {
                             </button>
                           </div>
                         </div>
-                      ) : itemSelectedConcept ? (
-                        /* 고객이 고른 뒤: 고른 시안은 왼쪽 고정, 오른쪽에 수정안 칸, 나머지 1차 시안은 작게 */
-                        <div className="grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-6 items-start">
-                          <div className="lg:sticky lg:top-24 space-y-3">
-                            <ConceptCard
-                              concept={itemSelectedConcept}
-                              commentCount={comments.filter((c) => c.conceptId === itemSelectedConcept.id).length}
-                              selection={itemSel || undefined}
-                              isAdmin
-                              onOpenViewer={() => {
-                                const idx = concepts.findIndex((x) => x.id === itemSelectedConcept.id);
-                                setViewerConceptIdx(idx >= 0 ? idx : 0);
-                                setIsViewerOpen(true);
-                              }}
-                              onEdit={() => {
-                                setEditingConcept(itemSelectedConcept);
-                                setIsConceptModalOpen(true);
-                              }}
-                              onDelete={() => setDeletingConceptId(itemSelectedConcept.id)}
-                            />
-                            {itemConcepts.length > 1 && (
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className="text-[11px] text-zinc-400 mr-1">다른 1차 시안</span>
-                                {itemConcepts
-                                  .filter((c) => c.id !== itemSelectedConcept.id)
-                                  .map((c) => (
-                                    <button
-                                      key={c.id}
-                                      type="button"
-                                      onClick={() => {
-                                        const idx = concepts.findIndex((x) => x.id === c.id);
-                                        setViewerConceptIdx(idx >= 0 ? idx : 0);
-                                        setIsViewerOpen(true);
-                                      }}
-                                      title={conceptLabel(c, concepts)}
-                                      className="w-10 h-10 rounded-lg bg-white border border-zinc-200 overflow-hidden opacity-70 hover:opacity-100"
-                                    >
-                                      <img src={originalImage(c)} alt="" className="w-full h-full object-contain" />
-                                    </button>
-                                  ))}
+                      ) : itemPicks.length > 0 ? (
+                        /* 고객이 고른 뒤: 고른 시안마다 왼쪽 고정 + 오른쪽 수정안 칸, 안 고른 1차 시안은 작게 */
+                        <div className="space-y-6">
+                          {itemPicks.map(({ sel, concept: picked }) => (
+                            <div key={picked.id} className="grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-6 items-start">
+                              <div className="lg:sticky lg:top-24">
+                                <ConceptCard
+                                  concept={picked}
+                                  commentCount={comments.filter((c) => c.conceptId === picked.id).length}
+                                  selection={sel}
+                                  isAdmin
+                                  onOpenViewer={() => {
+                                    const idx = concepts.findIndex((x) => x.id === picked.id);
+                                    setViewerConceptIdx(idx >= 0 ? idx : 0);
+                                    setIsViewerOpen(true);
+                                  }}
+                                  onEdit={() => {
+                                    setEditingConcept(picked);
+                                    setIsConceptModalOpen(true);
+                                  }}
+                                  onDelete={() => setDeletingConceptId(picked.id)}
+                                />
                               </div>
-                            )}
-                          </div>
-                          <RevisionRoundsPanel
-                            concept={itemSelectedConcept}
-                            selection={itemSel}
-                            onUpload={({ final, files }) => openVersionUpload(itemSelectedConcept, final, files)}
-                            onOpenImage={(url) =>
-                              setPreviewImage({ slides: [{ id: url, imageUrl: url, label: conceptLabel(itemSelectedConcept, concepts) }], index: 0 })
-                            }
-                          />
+                              <RevisionRoundsPanel
+                                concept={picked}
+                                selection={sel}
+                                onUpload={({ final, files }) => openVersionUpload(picked, final, files)}
+                                onOpenImage={(url) =>
+                                  setPreviewImage({ slides: [{ id: url, imageUrl: url, label: conceptLabel(picked, concepts) }], index: 0 })
+                                }
+                              />
+                            </div>
+                          ))}
+                          {itemConcepts.length > itemPicks.length && (
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-[11px] text-zinc-400 mr-1">
+                                {itemPicks.length < itemMaxPicks
+                                  ? `고객이 ${itemMaxPicks - itemPicks.length}개 더 고를 수 있는 1차 시안`
+                                  : '고르지 않은 1차 시안'}
+                              </span>
+                              {itemConcepts
+                                .filter((c) => !itemPicks.some((p) => p.concept.id === c.id))
+                                .map((c) => (
+                                  <button
+                                    key={c.id}
+                                    type="button"
+                                    onClick={() => {
+                                      const idx = concepts.findIndex((x) => x.id === c.id);
+                                      setViewerConceptIdx(idx >= 0 ? idx : 0);
+                                      setIsViewerOpen(true);
+                                    }}
+                                    title={conceptLabel(c, concepts)}
+                                    className="w-10 h-10 rounded-lg bg-white border border-zinc-200 overflow-hidden opacity-70 hover:opacity-100"
+                                  >
+                                    <img src={originalImage(c)} alt="" className="w-full h-full object-contain" />
+                                  </button>
+                                ))}
+                            </div>
+                          )}
                         </div>
                       ) : (
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

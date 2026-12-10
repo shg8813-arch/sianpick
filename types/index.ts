@@ -83,6 +83,7 @@ export interface DesignItem {
   description?: string;
   displayOrder: number;
   worldcupEnabled?: boolean; // 디자인 항목별 월드컵 활성화 여부
+  maxPicks?: number; // 고객이 이 항목에서 고를 수 있는 1차 시안 수 (기본 1)
   createdAt: string;
   concepts?: Concept[];
 }

@@ -140,8 +140,21 @@ export default function ClientSharePage() {
       await repo.updateSelection(project.id, conceptId, 'candidate', undefined, c?.itemId);
       await loadProject();
       toast.success(`${c ? conceptLabel(c, concepts) : '시안'} 선택 완료. 고칠 점이 있으면 아래에 적어 주세요.`);
+    } catch (err: any) {
+      toast.error(err?.message || '선택을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+    }
+  };
+
+  // 여러 개 고른 항목에서 하나만 빼기
+  const handleUnselectConcept = async (conceptId: string) => {
+    try {
+      const repo = getProjectRepository();
+      const c = concepts.find((x) => x.id === conceptId);
+      await repo.unselectConcept(project.id, conceptId);
+      await loadProject();
+      toast.success(`${c ? conceptLabel(c, concepts) : '시안'}을 고른 목록에서 뺐습니다.`);
     } catch {
-      toast.error('선택을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      toast.error('저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
     }
   };
 
@@ -226,11 +239,14 @@ export default function ClientSharePage() {
     await loadProject();
   };
 
-  const approvalItems = designItems
-    .map((item) => {
-      const sel = selections.find((x) => x.itemId === item.id);
-      const c = sel ? concepts.find((x) => x.id === sel.conceptId) : null;
-      if (!c) return null;
+  // 항목마다 고른 시안 (여러 개일 수 있음)
+  const picksOf = (itemId: string) =>
+    selections
+      .filter((x) => x.itemId === itemId)
+      .map((sel) => ({ sel, c: concepts.find((x) => x.id === sel.conceptId) }))
+      .filter((p): p is { sel: Selection; c: Concept } => Boolean(p.c));
+  const approvalItems = designItems.flatMap((item) =>
+    picksOf(item.id).map(({ sel, c }) => {
       const cur = currentDraft(c, sel);
       const round = cur.version ? draftRounds(c, sel).find((r) => r.number === cur.roundNumber) : null;
       const stage = round && cur.version ? ` · ${roundLabel(round)} ${optionLabel(round, cur.version)}`.trimEnd() : '';
@@ -240,16 +256,16 @@ export default function ClientSharePage() {
         imageUrl: cur.imageUrl,
       };
     })
-    .filter((x): x is { itemName: string; label: string; imageUrl: string } => x !== null);
-  const selectedItemsCount = approvalItems.length;
+  );
+  const selectedItemsCount = designItems.filter((item) => picksOf(item.id).length > 0).length;
   // 수정안이 여러 개 와서 아직 고르는 중인 항목
-  const awaitingChoiceCount = designItems.filter((item) => {
-    const sel = selections.find((x) => x.itemId === item.id);
-    const c = sel ? concepts.find((x) => x.id === sel.conceptId) : null;
-    const rounds = draftRounds(c, sel);
-    const last = rounds[rounds.length - 1];
-    return Boolean(last && !last.picked);
-  }).length;
+  const awaitingChoiceCount = designItems.filter((item) =>
+    picksOf(item.id).some(({ sel, c }) => {
+      const rounds = draftRounds(c, sel);
+      const last = rounds[rounds.length - 1];
+      return Boolean(last && !last.picked);
+    })
+  ).length;
   const isAllSelected =
     designItems.length > 0 && selectedItemsCount === designItems.length && awaitingChoiceCount === 0;
 
@@ -392,6 +408,7 @@ export default function ClientSharePage() {
               onSelectVersion={handleSelectVersion}
               onOpenViewer={handleOpenViewer}
               onRequestCancelSelection={handleRequestCancelSelection}
+              onUnselectConcept={handleUnselectConcept}
               onAddComment={handleAddComment}
             />
           ))}
