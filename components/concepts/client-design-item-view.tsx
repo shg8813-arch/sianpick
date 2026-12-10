@@ -224,7 +224,7 @@ function DraftTrack({
     });
 
   return (
-    <div className="space-y-3">
+    <div className="-space-y-px">
       {/* 지난 단계: 작게 남겨 둔다 (누르면 크게) */}
       {earlierBlocks.map((b) => (
         <div key={b.key} className="flex items-center gap-3 p-2.5 bg-white border border-zinc-100">
@@ -250,7 +250,7 @@ function DraftTrack({
 
       {choosingRound ? (
         /* 이번 차수 안이 여러 개: 하나 고르기 */
-        <div className="space-y-2.5 pt-1">
+        <div className="space-y-2.5 pt-4 pb-1">
           <div className="flex items-center justify-between gap-2 px-0.5">
             <p className="text-sm font-bold text-zinc-900">
               {lastBlock.title} {lastBlock.options.length}개 중 하나를 골라 주세요
@@ -518,6 +518,7 @@ export function ClientDesignItemView({
 
       {groups.length > 0 ? (
         /* 나눠 고르기: 묶음마다 차례로 하나씩 */
+        <div className="-space-y-px">
         <div className="space-y-10">
           {groups.map((g, gi) => {
             const gConcepts = itemConcepts.filter((c) => groupOf(c, item) === g);
@@ -580,6 +581,7 @@ export function ClientDesignItemView({
               </div>
             );
           })}
+        </div>
           {/* 수정 요청은 항목에 한 번만 */}
           {!isApproved && picks.length > 0 && (
             <InlineItemFeedback
@@ -620,7 +622,7 @@ export function ClientDesignItemView({
         )
       ) : (
         <div className="space-y-4">
-          {/* 고른 시안들은 여백 없이 한 덩어리로 붙인다 */}
+          {/* 고른 시안들과 수정 요청을 여백 없이 한 덩어리로 붙인다 */}
           <div className="-space-y-px">
           {picks.map(({ selection, concept }) => (
             <DraftTrack
@@ -645,8 +647,6 @@ export function ClientDesignItemView({
               onAddComment={onAddComment}
             />
           ))}
-          </div>
-
           {/* 여러 개 골랐으면 수정 요청은 항목에 한 번만 */}
           {!isApproved && picks.length > 1 && (
             <InlineItemFeedback
@@ -658,6 +658,7 @@ export function ClientDesignItemView({
               onAddComment={onAddComment}
             />
           )}
+          </div>
 
           {/* 더 고를 수 있으면: 남은 1차 시안을 작게 */}
           {canPickMore && (
