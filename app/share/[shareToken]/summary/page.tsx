@@ -1,5 +1,6 @@
 'use client';
 
+import { groupOf, itemGroups } from '@/lib/utils/choice-groups';
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
@@ -133,7 +134,13 @@ export default function ClientSummaryPage() {
     };
   }
 
-  const selectedCount = new Set(itemCandidatePairs.filter((p) => p.concept).map((p) => p.item.id)).size;
+  // 나눠 고르기 항목은 시안이 있는 묶음을 모두 골라야 '고른 항목'
+  const selectedCount = designItems.filter((item) => {
+    const picked = itemCandidatePairs.filter((p) => p.item.id === item.id && p.concept).map((p) => p.concept!);
+    if (picked.length === 0) return false;
+    const groups = itemGroups(item).filter((g) => concepts.some((c) => c.itemId === item.id && groupOf(c, item) === g));
+    return groups.every((g) => picked.some((c) => groupOf(c, item) === g));
+  }).length;
   const isAllSelected =
     designItems.length > 0 &&
     selectedCount === designItems.length &&
@@ -444,7 +451,7 @@ export default function ClientSummaryPage() {
           .filter((p) => p.concept)
           .map((p) => ({
             itemName: p.item.name,
-            label: `${conceptLabel(p.concept!, concepts)}${p.stage ? ` · ${p.stage}` : ''}`,
+            label: `${groupOf(p.concept!, p.item) ? `${groupOf(p.concept!, p.item)}: ` : ''}${conceptLabel(p.concept!, concepts)}${p.stage ? ` · ${p.stage}` : ''}`,
             imageUrl: p.imageUrl,
           }))}
         unselectedCount={designItems.length - selectedCount}

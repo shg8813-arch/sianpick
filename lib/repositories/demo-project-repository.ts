@@ -1,3 +1,4 @@
+import { groupOf } from '@/lib/utils/choice-groups';
 import { IProjectRepository } from './project-repository';
 import {
   Project,
@@ -1195,7 +1196,17 @@ export class DemoProjectRepository implements IProjectRepository {
     // 이미 고른 시안이면 그 선택을 갱신, 한 개만 고르는 항목이면 기존 선택을 바꾼다.
     // 여러 개 고르는 항목은 자리가 남아 있을 때만 새로 더한다.
     let existingIdx = selections.findIndex((s) => s.conceptId === conceptId);
-    if (existingIdx < 0 && maxPicks === 1 && itemSelections.length > 0) {
+    const group = concept ? groupOf(concept, item) : null;
+    if (group !== null) {
+      // 나눠 고르기: 같은 묶음에서 고른 것이 있으면 그걸 바꾼다 (묶음마다 하나)
+      if (existingIdx < 0) {
+        existingIdx = selections.findIndex((s) => {
+          if (s.itemId !== targetItemId) return false;
+          const c = project.concepts?.find((x) => x.id === s.conceptId);
+          return Boolean(c && groupOf(c, item) === group);
+        });
+      }
+    } else if (existingIdx < 0 && maxPicks === 1 && itemSelections.length > 0) {
       existingIdx = selections.indexOf(itemSelections[0]);
     } else if (existingIdx < 0 && itemSelections.length >= maxPicks) {
       throw new Error(`이 항목은 ${maxPicks}개까지 고를 수 있어요. 고른 시안 하나를 먼저 빼 주세요.`);
