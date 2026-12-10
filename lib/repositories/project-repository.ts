@@ -96,7 +96,14 @@ export interface IProjectRepository {
   addConceptVersion(
     projectId: string,
     conceptId: string,
-    data: { imageUrl: string; changeSummary?: string; revisionRequestId?: string; isFinal?: boolean }
+    data: {
+      imageUrl: string;
+      changeSummary?: string;
+      revisionRequestId?: string;
+      isFinal?: boolean;
+      /** 올릴 차수 (2 이상). 같은 차수에 올리면 고객이 그 차수의 안들 중에서 고른다. 없으면 다음 차수 */
+      round?: number;
+    }
   ): Promise<ConceptVersion>;
 
   // Comments
@@ -124,6 +131,8 @@ export interface IProjectRepository {
     reason?: string,
     itemId?: string
   ): Promise<Selection>;
+  /** 수정안 차수에서 고객이 안 하나를 고른다 */
+  selectVersion(projectId: string, itemId: string, versionId: string): Promise<Selection>;
   cancelItemSelection(
     projectId: string,
     itemId: string

@@ -234,7 +234,14 @@ export class SupabaseProjectRepository implements IProjectRepository {
   async addConceptVersion(
     projectId: string,
     conceptId: string,
-    data: { imageUrl: string; changeSummary?: string; revisionRequestId?: string; isFinal?: boolean }
+    data: {
+      imageUrl: string;
+      changeSummary?: string;
+      revisionRequestId?: string;
+      isFinal?: boolean;
+      /** 올릴 차수 (2 이상). 같은 차수에 올리면 고객이 그 차수의 안들 중에서 고른다. 없으면 다음 차수 */
+      round?: number;
+    }
   ): Promise<ConceptVersion> {
     return this.fallbackRepo.addConceptVersion(projectId, conceptId, data);
   }
@@ -266,6 +273,10 @@ export class SupabaseProjectRepository implements IProjectRepository {
     itemId?: string
   ): Promise<Selection> {
     return this.fallbackRepo.updateSelection(projectId, conceptId, selectionType, reason, itemId);
+  }
+
+  async selectVersion(projectId: string, itemId: string, versionId: string): Promise<Selection> {
+    return this.fallbackRepo.selectVersion(projectId, itemId, versionId);
   }
 
   async cancelItemSelection(

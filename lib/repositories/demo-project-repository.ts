@@ -1003,7 +1003,14 @@ export class DemoProjectRepository implements IProjectRepository {
   async addConceptVersion(
     projectId: string,
     conceptId: string,
-    data: { imageUrl: string; changeSummary?: string; revisionRequestId?: string; isFinal?: boolean }
+    data: {
+      imageUrl: string;
+      changeSummary?: string;
+      revisionRequestId?: string;
+      isFinal?: boolean;
+      /** 올릴 차수 (2 이상). 같은 차수에 올리면 고객이 그 차수의 안들 중에서 고른다. 없으면 다음 차수 */
+      round?: number;
+    }
   ): Promise<ConceptVersion> {
     const projects = this.getStorage();
     const project = projects.find((p) => p.id === projectId);
@@ -1027,7 +1034,9 @@ export class DemoProjectRepository implements IProjectRepository {
             },
           ];
 
-    const nextVerNumber = currentVersions.length + 1;
+    const maxRound = currentVersions.reduce((m, v) => Math.max(m, v.versionNumber || 1), 1);
+    const nextVerNumber =
+      data.round && data.round >= 2 && data.round <= maxRound + 1 ? data.round : maxRound + 1;
     const isFinalVersion = Boolean(data.isFinal);
 
     const newVersion: ConceptVersion = {
@@ -1047,7 +1056,7 @@ export class DemoProjectRepository implements IProjectRepository {
 
     const activityMessage = isFinalVersion
       ? `"${concept.title}"의 최종 확정 시안(FINAL)이 등록되었습니다.`
-      : `"${concept.title}"의 새 수정본(v${nextVerNumber})이 등록되었습니다.`;
+      : `"${concept.title}"의 ${nextVerNumber}차 수정안이 등록되었습니다.`;
 
     await this.logActivity(projectId, 'version_add', activityMessage);
 
@@ -1188,9 +1197,12 @@ export class DemoProjectRepository implements IProjectRepository {
     const targetItemId = itemId || concept?.itemId;
 
     if (existingIdx >= 0) {
+      const sameConcept = selections[existingIdx].conceptId === conceptId;
       selections[existingIdx] = {
         ...selections[existingIdx],
         conceptId,
+        // 다른 시안으로 바꾸면 그 전 시안의 수정안 선택은 의미가 없다
+        versionId: sameConcept ? selections[existingIdx].versionId : undefined,
         itemId: targetItemId,
         selectionType,
         reason: reason || selections[existingIdx].reason,
@@ -1220,6 +1232,32 @@ export class DemoProjectRepository implements IProjectRepository {
       this.saveStorage(projects);
       return newSelection;
     }
+  }
+
+  async selectVersion(projectId: string, itemId: string, versionId: string): Promise<Selection> {
+    const projects = this.getStorage();
+    const project = projects.find((p) => p.id === projectId);
+    if (!project) throw new Error('프로젝트를 찾을 수 없습니다.');
+
+    const sel = (project.selections || []).find((s) => s.itemId === itemId);
+    if (!sel) throw new Error('먼저 1차 시안을 골라 주세요.');
+    const concept = project.concepts?.find((c) => c.id === sel.conceptId);
+    const version = concept?.versions?.find((v) => v.id === versionId);
+    if (!concept || !version) throw new Error('수정안을 찾을 수 없습니다.');
+
+    sel.versionId = versionId;
+    sel.selectedAt = new Date().toISOString();
+
+    const round = concept.versions!.filter((v) => v.versionNumber === version.versionNumber);
+    const letter = String.fromCharCode(65 + Math.max(0, round.findIndex((v) => v.id === versionId)));
+    await this.logActivity(
+      projectId,
+      'concept_select',
+      `고객이 "${concept.title || '시안'}"의 ${version.isFinal ? '최종 시안' : `${version.versionNumber}차 수정안`} 중 ${letter}안을 골랐습니다.`
+    );
+
+    this.saveStorage(projects);
+    return sel;
   }
 
   async cancelItemSelection(

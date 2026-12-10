@@ -158,6 +158,8 @@ export interface Selection {
   projectId: string;
   itemId?: string; // 디자인 항목별 선택 매칭
   conceptId: string;
+  /** 수정안 차수에서 고객이 고른 안 (ConceptVersion.id). 1차(원본 시안) 선택만 했으면 없음 */
+  versionId?: string;
   selectionType: SelectionType;
   reason?: string;
   isFinal: boolean;
