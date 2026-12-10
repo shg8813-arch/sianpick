@@ -1,3 +1,4 @@
+import { keepPrivateFields } from '@/lib/server/private-fields';
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerProjectById, saveServerProject, deleteServerProject } from '@/lib/server/storage';
 import { requireSession } from '@/lib/server/security';
@@ -46,7 +47,7 @@ export async function PUT(
     }
     const updated: Project = {
       ...existing,
-      ...updates,
+      ...keepPrivateFields(existing, { ...existing, ...updates }),
       id: existing.id, // prevent ID overwrite
       ownerId: existing.ownerId, // prevent ownership transfer
       updatedAt: new Date().toISOString(),

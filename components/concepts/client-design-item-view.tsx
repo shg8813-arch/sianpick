@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { DesignItem, Concept, PinComment, Selection } from '@/types';
 import { InlineItemFeedback } from './inline-item-feedback';
+import { OrderLinksView } from '@/components/order-links/order-links';
 import { conceptLabel } from '@/lib/utils/concept-label';
 import {
   DraftRound,
@@ -479,6 +480,11 @@ export function ClientDesignItemView({
           <h2 className="text-2xl sm:text-3xl font-extrabold text-zinc-900 tracking-tight">{item.name}</h2>
           {item.description && (
             <p className="text-xs sm:text-sm text-zinc-500 max-w-2xl leading-relaxed">{item.description}</p>
+          )}
+          {item.orderLinksPublic && item.orderLinks && item.orderLinks.length > 0 && (
+            <div className="pt-1">
+              <OrderLinksView links={item.orderLinks} />
+            </div>
           )}
         </div>
 

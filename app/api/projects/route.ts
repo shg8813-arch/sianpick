@@ -1,3 +1,4 @@
+import { keepPrivateFields } from '@/lib/server/private-fields';
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerProjects, getServerProjectById, saveServerProject } from '@/lib/server/storage';
 import { requireSession, getSession } from '@/lib/server/security';
@@ -78,7 +79,7 @@ export async function POST(req: NextRequest) {
           const serverTime = new Date(existing.updatedAt || existing.createdAt || 0).getTime();
 
           if (isCustomized || localTime >= serverTime) {
-            await saveServerProject({ ...lp, ownerId: existing.ownerId });
+            await saveServerProject({ ...keepPrivateFields(existing, lp), ownerId: existing.ownerId });
           }
         }
       }
@@ -110,7 +111,7 @@ export async function POST(req: NextRequest) {
     if (isTokenTaken(all, project.shareToken, project.id)) {
       return NextResponse.json({ success: false, error: '이미 사용 중인 공유 토큰입니다.' }, { status: 409 });
     }
-    const saved = await saveServerProject({ ...project, ownerId: existing ? existing.ownerId : session.uid });
+    const saved = await saveServerProject({ ...keepPrivateFields(existing, project), ownerId: existing ? existing.ownerId : session.uid });
     return NextResponse.json({ success: true, project: saved });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });

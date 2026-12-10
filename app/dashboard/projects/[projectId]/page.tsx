@@ -15,6 +15,7 @@ import type { ViewerRequest } from '@/components/concepts/client-design-item-vie
 import { RevisionUploadModal, RevisionUploadRequest } from '@/components/revisions/revision-upload-modal';
 import { RevisionRoundsPanel } from '@/components/revisions/revision-rounds-panel';
 import { ReferenceCompareModal, buildCompareDrafts } from '@/components/references/reference-compare-modal';
+import { OrderLinksEditor } from '@/components/order-links/order-links';
 import { Project, Concept, PinComment, RevisionStatus, ProjectStatus, DesignItem, Selection as ClientSelection } from '@/types';
 import { getProjectRepository } from '@/lib/repositories';
 import { compressAndUpload } from '@/lib/utils/image-upload';
@@ -272,6 +273,21 @@ export default function ProjectDetailPage() {
       await loadProject();
     } catch {
       toast.error('레퍼런스를 빼지 못했습니다. 다시 시도해 주세요.');
+    }
+  };
+
+  // 발주 사이트 링크·고객 공개 여부
+  const handleOrderLinks = async (item: DesignItem, updates: Partial<DesignItem>) => {
+    if (!project) return;
+    try {
+      const repo = getProjectRepository();
+      await repo.updateDesignItem(project.id, item.id, updates);
+      if (updates.orderLinksPublic !== undefined) {
+        toast.success(updates.orderLinksPublic ? '발주 링크를 고객에게도 보여 줍니다.' : '발주 링크를 고객에게 숨겼습니다.');
+      }
+      await loadProject();
+    } catch {
+      toast.error('발주 링크를 저장하지 못했습니다. 다시 시도해 주세요.');
     }
   };
 
@@ -1260,17 +1276,21 @@ export default function ProjectDetailPage() {
                                   title="고객이 이 항목에서 고를 수 있는 1차 시안 수"
                                 >
                                   <span>고객 선택</span>
-                                  <select
-                                    value={itemMaxPicks}
-                                    onChange={(e) => handleChangeMaxPicks(item, Number(e.target.value))}
-                                    className="bg-transparent font-bold text-zinc-900 outline-none cursor-pointer"
-                                  >
-                                    {Array.from({ length: Math.min(5, itemConcepts.length) }, (_, i) => i + 1).map((n) => (
-                                      <option key={n} value={n}>
-                                        {n}개
-                                      </option>
-                                    ))}
-                                  </select>
+                                  <input
+                                    key={itemMaxPicks}
+                                    type="number"
+                                    min={1}
+                                    max={itemConcepts.length}
+                                    defaultValue={itemMaxPicks}
+                                    onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+                                    onBlur={(e) => {
+                                      const n = Math.min(itemConcepts.length, Math.max(1, Math.round(Number(e.target.value) || 1)));
+                                      e.target.value = String(n);
+                                      if (n !== itemMaxPicks) handleChangeMaxPicks(item, n);
+                                    }}
+                                    className="w-9 bg-transparent font-bold text-zinc-900 text-center outline-none border-b border-zinc-300 focus:border-zinc-900"
+                                  />
+                                  <span>개</span>
                                 </label>
                               )}
                             </div>
@@ -1281,6 +1301,17 @@ export default function ProjectDetailPage() {
                                 allowEmpty
                                 onSave={(description) => handleRenameItem(item, { description })}
                                 onEditingChange={(on) => setTextEditingItemId(on ? item.id : null)}
+                              />
+                            </div>
+                            <div
+                              className="mt-2"
+                              onFocus={() => setTextEditingItemId(item.id)}
+                              onBlur={() => setTextEditingItemId(null)}
+                            >
+                              <OrderLinksEditor
+                                links={item.orderLinks || []}
+                                isPublic={Boolean(item.orderLinksPublic)}
+                                onChange={(updates) => handleOrderLinks(item, updates)}
                               />
                             </div>
                           </div>
