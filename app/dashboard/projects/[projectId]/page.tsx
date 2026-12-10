@@ -1378,24 +1378,11 @@ export default function ProjectDetailPage() {
                               batchFileInputRef.current?.click();
                             }}
                             disabled={isBatchUploading}
-                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold shadow-sm transition-colors disabled:opacity-50"
-                            title="사진 여러 장을 한 번에 선택하여 일괄 등록합니다"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition-colors disabled:opacity-50"
+                            title="이미지를 한 장이든 여러 장이든 골라서 올립니다 (끌어다 놓아도 돼요)"
                           >
-                            <Images className="w-3.5 h-3.5 text-blue-400" />
-                            사진 여러 장 일괄 등록
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setTargetItemIdForConcept(item.id);
-                              setEditingConcept(null);
-                              setIsConceptModalOpen(true);
-                            }}
-                            className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition-colors"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                            시안 개별 추가
+                            <UploadCloud className="w-3.5 h-3.5" />
+                            시안 올리기
                           </button>
 
                           <button
@@ -1462,24 +1449,13 @@ export default function ProjectDetailPage() {
                                 batchFileInputRef.current?.click();
                               }}
                               disabled={isBatchUploading}
-                              className="px-3.5 py-2 bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold rounded-xl shadow-sm transition-colors flex items-center gap-1.5 disabled:opacity-50"
+                              className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-sm transition-colors flex items-center gap-1.5 disabled:opacity-50"
                             >
-                              <Images className="w-3.5 h-3.5 text-blue-400" />
-                              사진 여러 장 일괄 등록
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setTargetItemIdForConcept(item.id);
-                                setEditingConcept(null);
-                                setIsConceptModalOpen(true);
-                              }}
-                              className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-sm transition-colors flex items-center gap-1"
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                              시안 개별 추가
+                              <UploadCloud className="w-3.5 h-3.5" />
+                              시안 올리기
                             </button>
                           </div>
+                          <p className="text-[11px] text-zinc-400">한 장이든 여러 장이든 한 번에 고르거나, 이미지를 여기로 끌어다 놓으세요.</p>
                         </div>
                       ) : itemPicks.length > 0 ? (
                         /* 고객이 고른 뒤: 고른 시안마다 왼쪽 고정 + 오른쪽 수정안 칸, 안 고른 1차 시안은 작게 */
