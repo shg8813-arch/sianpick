@@ -14,7 +14,7 @@ import { ConfirmationModal } from '@/components/shared/confirmation-modal';
 import { FinalApprovalModal } from '@/components/revisions/final-approval-modal';
 import { getProjectStatusLabel, formatDateTimeKR } from '@/lib/utils/format';
 import { conceptLabel } from '@/lib/utils/concept-label';
-import { currentDraft, draftRounds, optionLabel, roundLabel } from '@/lib/utils/rounds';
+import { awaitingClient, currentDraft, draftRounds, optionLabel, roundLabel } from '@/lib/utils/rounds';
 import {
   Layers,
   Trophy,
@@ -266,16 +266,13 @@ export default function ClientSharePage() {
     const picks = picksOf(item.id);
     if (picks.length === 0) return false;
     const groups = itemGroups(item).filter((g) => concepts.some((c) => c.itemId === item.id && groupOf(c, item) === g));
+    if (picks.some(({ sel, c }) => awaitingClient(c, sel))) return false; // 새 수정안을 아직 확인 안 함
     return groups.every((g) => picks.some((p) => groupOf(p.c, item) === g));
   };
   const selectedItemsCount = designItems.filter(isItemPicked).length;
   // 수정안이 여러 개 와서 아직 고르는 중인 항목
   const awaitingChoiceCount = designItems.filter((item) =>
-    picksOf(item.id).some(({ sel, c }) => {
-      const rounds = draftRounds(c, sel);
-      const last = rounds[rounds.length - 1];
-      return Boolean(last && !last.picked);
-    })
+    picksOf(item.id).some(({ sel, c }) => awaitingClient(c, sel))
   ).length;
   const isAllSelected =
     designItems.length > 0 && selectedItemsCount === designItems.length && awaitingChoiceCount === 0;
@@ -395,6 +392,7 @@ export default function ClientSharePage() {
           selections={selections}
           shareToken={shareToken}
           selectedItemsCount={selectedItemsCount}
+          isItemDone={isItemPicked}
           isApproved={isApproved}
           canApprove={isAllSelected && !isApproved}
           onApprove={() => setIsApprovalModalOpen(true)}
