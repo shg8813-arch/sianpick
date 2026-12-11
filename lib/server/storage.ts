@@ -229,20 +229,38 @@ function sanitizeUsers(list: any[]): ServerUserAccount[] {
 
 type StoredProject = Project & { __deleted?: boolean };
 
+/** 지워진 프로젝트 기록 (다른 기기에 남은 옛 사본이 되살리지 못하게 한다) */
+export interface DeletedProjectMark {
+  id: string;
+  ownerId?: string;
+}
+
 /** 번들 seed + DB 를 합쳐 최신본 기준으로 반환 (DB 모드는 인스턴스 간 캐시 불일치를 피하려고 항상 새로 읽음) */
-async function loadProjectsDbMode(): Promise<Map<string, Project>> {
+async function loadProjectsDbMode(): Promise<{ map: Map<string, Project>; deleted: DeletedProjectMark[] }> {
   const map = new Map<string, Project>();
+  const deleted: DeletedProjectMark[] = [];
   for (const p of Array.from(projectsMemoryCache.values())) map.set(p.id, p);
   const rows = await dbListByPrefix<StoredProject>('projects/');
   for (const row of rows) {
     if (!row || !row.id) continue;
     if (row.__deleted) {
       map.delete(row.id);
+      deleted.push({ id: row.id, ownerId: row.ownerId });
       continue;
     }
     if (isNewer(row, map.get(row.id))) map.set(row.id, row);
   }
-  return map;
+  return { map, deleted };
+}
+
+// 파일 모드의 삭제 기록
+const DELETED_PROJECTS_FILE = 'deleted-projects.json';
+let deletedFileCache: DeletedProjectMark[] | null = null;
+async function getDeletedFileMarks(): Promise<DeletedProjectMark[]> {
+  if (deletedFileCache) return deletedFileCache;
+  const list = await readJsonFile<DeletedProjectMark[]>(DELETED_PROJECTS_FILE, []);
+  deletedFileCache = Array.isArray(list) ? list : [];
+  return deletedFileCache;
 }
 
 // User Accounts
@@ -307,25 +325,27 @@ export async function saveServerStudioProfileFor(ownerId: string, profile: Studi
 }
 
 // Projects
-export async function getServerProjects(): Promise<Project[]> {
+const byNewest = (a: Project, b: Project) =>
+  new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime();
+
+/** 프로젝트 목록과 지워진 프로젝트 기록을 한 번에 읽는다 (DB 를 두 번 읽지 않도록) */
+export async function getServerProjectsAndDeleted(): Promise<{ projects: Project[]; deleted: DeletedProjectMark[] }> {
   await initServerStorage();
 
   if (getDb()) {
-    const map = await loadProjectsDbMode();
-    if (map.size > 0) {
-      return Array.from(map.values()).sort(
-        (a, b) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime()
-      );
-    }
+    const { map, deleted } = await loadProjectsDbMode();
+    if (map.size > 0) return { projects: Array.from(map.values()).sort(byNewest), deleted };
+    return { projects: Array.from(projectsMemoryCache.values()).sort(byNewest), deleted };
   }
 
-  if (projectsMemoryCache.size > 0) {
-    return Array.from(projectsMemoryCache.values()).sort(
-      (a, b) => new Date(b.updatedAt || b.createdAt).getTime() - new Date(a.updatedAt || a.createdAt).getTime()
-    );
-  }
+  return {
+    projects: Array.from(projectsMemoryCache.values()).sort(byNewest),
+    deleted: await getDeletedFileMarks(),
+  };
+}
 
-  return [];
+export async function getServerProjects(): Promise<Project[]> {
+  return (await getServerProjectsAndDeleted()).projects;
 }
 
 export async function getServerProjectById(id: string): Promise<Project | null> {
@@ -372,7 +392,7 @@ export async function getServerProjectByShareToken(token: string): Promise<Proje
   await initServerStorage();
 
   if (getDb()) {
-    const map = await loadProjectsDbMode();
+    const { map } = await loadProjectsDbMode();
     for (const p of Array.from(map.values())) {
       if (p.shareToken === token) return p;
     }
@@ -408,16 +428,31 @@ export async function saveServerProject(project: Project): Promise<Project> {
   return updatedProject;
 }
 
-export async function deleteServerProject(id: string): Promise<void> {
+export async function deleteServerProject(id: string, ownerId?: string): Promise<void> {
   await initServerStorage();
   projectsMemoryCache.delete(id);
   if (getDb()) {
-    await dbSet(`projects/${id}.json`, { id, __deleted: true, updatedAt: new Date().toISOString() });
+    await dbSet(`projects/${id}.json`, { id, ownerId, __deleted: true, updatedAt: new Date().toISOString() });
     return;
   }
   try {
     await fs.unlink(path.join(WRITABLE_PROJECTS_DIR, `${id}.json`));
   } catch {}
+  const marks = await getDeletedFileMarks();
+  if (!marks.some((m) => m.id === id)) {
+    deletedFileCache = [...marks, { id, ownerId }];
+    await atomicWriteJson(DELETED_PROJECTS_FILE, deletedFileCache);
+  }
+}
+
+/** 이미 지워진 프로젝트인지 (지워진 프로젝트를 옛 사본으로 다시 만들지 않기 위해) */
+export async function isServerProjectDeleted(id: string): Promise<boolean> {
+  await initServerStorage();
+  if (getDb()) {
+    const row = await dbGet<StoredProject>(`projects/${id}.json`);
+    return !!row?.__deleted;
+  }
+  return (await getDeletedFileMarks()).some((m) => m.id === id);
 }
 
 // System Error & Activity Logs for Platform Admin

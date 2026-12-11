@@ -1,8 +1,14 @@
 import { keepPrivateFields } from '@/lib/server/private-fields';
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerProjects, getServerProjectById, saveServerProject } from '@/lib/server/storage';
+import {
+  getServerProjects,
+  getServerProjectById,
+  saveServerProject,
+  getServerProjectsAndDeleted,
+  isServerProjectDeleted,
+} from '@/lib/server/storage';
 import { requireSession, getSession } from '@/lib/server/security';
-import { canAccessProject } from '@/lib/server/access';
+import { canAccessProject, canAccess } from '@/lib/server/access';
 import { mergeClientChanges } from '@/lib/server/client-merge';
 import { Project } from '@/types';
 
@@ -21,7 +27,8 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const companyId = searchParams.get('companyId');
 
-    const projects = (await getServerProjects()).filter((p) => canAccessProject(guard, p));
+    const { projects: all, deleted } = await getServerProjectsAndDeleted();
+    const projects = all.filter((p) => canAccessProject(guard, p));
     if (companyId) {
       return NextResponse.json({
         success: true,
@@ -29,7 +36,13 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    return NextResponse.json({ success: true, projects });
+    // 지워진 프로젝트 id: 다른 기기의 브라우저에 남은 옛 사본을 지우는 데 쓴다
+    // (예전 기록은 소유자 정보가 없어 id 만 알려 준다)
+    const deletedIds = deleted
+      .filter((m) => !m.ownerId || canAccess(guard, m.ownerId))
+      .map((m) => m.id);
+
+    return NextResponse.json({ success: true, projects, deletedIds });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
@@ -62,6 +75,8 @@ export async function POST(req: NextRequest) {
         if (!lp || !lp.id) continue;
         const existing = currentMap.get(lp.id);
         if (!existing) {
+          // 이미 지운 프로젝트를 다른 기기의 옛 사본이 되살리지 않게 한다
+          if (await isServerProjectDeleted(lp.id)) continue;
           // 새 프로젝트: 소유자는 항상 로그인한 계정, 공유 토큰은 전역 고유해야 함
           if (isTokenTaken(currentProjects, lp.shareToken, lp.id)) continue;
           await saveServerProject({ ...lp, ownerId: session.uid });
@@ -107,6 +122,9 @@ export async function POST(req: NextRequest) {
     const existing = all.find((p) => p.id === project.id);
     if (existing && !canAccessProject(session, existing)) {
       return NextResponse.json({ success: false, error: '이 프로젝트에 대한 권한이 없습니다.' }, { status: 403 });
+    }
+    if (!existing && (await isServerProjectDeleted(project.id))) {
+      return NextResponse.json({ success: false, deleted: true, error: '이미 삭제된 프로젝트입니다.' }, { status: 410 });
     }
     if (isTokenTaken(all, project.shareToken, project.id)) {
       return NextResponse.json({ success: false, error: '이미 사용 중인 공유 토큰입니다.' }, { status: 409 });

@@ -49,6 +49,7 @@ import {
   Check,
   Clock,
   Trash2,
+  X,
   Tag,
   Building2,
   ToggleLeft,
@@ -1500,19 +1501,29 @@ export default function ProjectDetailPage() {
                               {itemConcepts
                                 .filter((c) => !itemPicks.some((p) => p.concept.id === c.id))
                                 .map((c) => (
-                                  <button
-                                    key={c.id}
-                                    type="button"
-                                    onClick={() => {
-                                      const idx = concepts.findIndex((x) => x.id === c.id);
-                                      setViewerConceptIdx(idx >= 0 ? idx : 0);
-                                      setIsViewerOpen(true);
-                                    }}
-                                    title={conceptLabel(c, concepts)}
-                                    className="w-10 h-10 rounded-lg bg-white border border-zinc-200 overflow-hidden opacity-70 hover:opacity-100"
-                                  >
-                                    <img src={originalImage(c)} alt="" className="w-full h-full object-contain" />
-                                  </button>
+                                  <div key={c.id} className="relative group/thumb">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const idx = concepts.findIndex((x) => x.id === c.id);
+                                        setViewerConceptIdx(idx >= 0 ? idx : 0);
+                                        setIsViewerOpen(true);
+                                      }}
+                                      title={conceptLabel(c, concepts)}
+                                      className="block w-10 h-10 rounded-lg bg-white border border-zinc-200 overflow-hidden opacity-70 hover:opacity-100"
+                                    >
+                                      <img src={originalImage(c)} alt="" className="w-full h-full object-contain" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setDeletingConceptId(c.id)}
+                                      title="이 시안 삭제"
+                                      aria-label="이 시안 삭제"
+                                      className="absolute -top-1.5 -right-1.5 w-[18px] h-[18px] rounded-full bg-white border border-zinc-300 text-zinc-500 hover:text-rose-600 hover:border-rose-400 flex items-center justify-center shadow-sm"
+                                    >
+                                      <X className="w-3 h-3" />
+                                    </button>
+                                  </div>
                                 ))}
                             </div>
                           )}

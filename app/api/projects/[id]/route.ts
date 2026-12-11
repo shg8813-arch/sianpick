@@ -71,7 +71,7 @@ export async function DELETE(
     if (target && !canAccessProject(guard, target)) {
       return NextResponse.json({ success: false, error: '이 프로젝트에 대한 권한이 없습니다.' }, { status: 403 });
     }
-    await deleteServerProject(params.id);
+    await deleteServerProject(params.id, target?.ownerId);
     return NextResponse.json({ success: true });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });

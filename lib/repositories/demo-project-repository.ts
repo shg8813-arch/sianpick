@@ -480,7 +480,9 @@ export class DemoProjectRepository implements IProjectRepository {
             const serverProjects: Project[] = data.projects;
             this.lastProjectsFetch = Date.now();
             for (const sp of serverProjects) this.syncedHashes.set(sp.id, this.hashOf(sp));
-            const localProjects = this.getStorage();
+            // 다른 기기에서 지운 프로젝트: 이 브라우저의 옛 사본도 지운다 (서버로 되살리지 않음)
+            const deletedIds = new Set<string>(Array.isArray(data.deletedIds) ? data.deletedIds : []);
+            const localProjects = this.getStorage().filter((p) => !deletedIds.has(p.id));
             const mergedMap = new Map<string, Project>();
             for (const sp of serverProjects) {
               mergedMap.set(sp.id, sp);
