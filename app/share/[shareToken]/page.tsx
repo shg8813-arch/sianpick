@@ -270,12 +270,16 @@ export default function ClientSharePage() {
     return groups.every((g) => picks.some((p) => groupOf(p.c, item) === g));
   };
   const selectedItemsCount = designItems.filter(isItemPicked).length;
+  // 디자이너가 시안을 준비 중인 항목: 고객이 할 일로 세지 않는다
+  const preparingCount = designItems.filter((item) => item.preparing && !isItemPicked(item)).length;
   // 수정안이 여러 개 와서 아직 고르는 중인 항목
   const awaitingChoiceCount = designItems.filter((item) =>
     picksOf(item.id).some(({ sel, c }) => awaitingClient(c, sel))
   ).length;
   const isAllSelected =
     designItems.length > 0 && selectedItemsCount === designItems.length && awaitingChoiceCount === 0;
+  // 고객이 아직 고르지 않은 항목 (준비 중인 항목은 빼고)
+  const unpickedCount = designItems.length - selectedItemsCount - preparingCount;
 
   return (
     <div onContextMenu={(e) => e.preventDefault()} className="min-h-screen flex flex-col bg-[#FBFBFA] pb-24 select-none">
@@ -431,14 +435,18 @@ export default function ClientSharePage() {
               <h3 className="text-lg font-bold text-zinc-900">
                 {isAllSelected
                   ? '모두 골랐습니다. 이대로 확정할까요?'
-                  : selectedItemsCount < designItems.length
-                    ? `아직 선택하지 않은 항목이 ${designItems.length - selectedItemsCount}개 남았습니다`
-                    : `수정안을 골라야 하는 항목이 ${awaitingChoiceCount}개 있습니다`}
+                  : unpickedCount > 0
+                    ? `아직 선택하지 않은 항목이 ${unpickedCount}개 남았습니다`
+                    : awaitingChoiceCount > 0
+                      ? `수정안을 골라야 하는 항목이 ${awaitingChoiceCount}개 있습니다`
+                      : `디자이너가 시안을 준비 중인 항목이 ${preparingCount}개 있습니다`}
               </h3>
               <p className="text-xs sm:text-sm text-zinc-500">
                 {isAllSelected
                   ? '고칠 점이 있으면 각 시안 아래에서 수정 요청을 보내고, 없으면 최종 승인을 눌러 주세요.'
-                  : '항목마다 마음에 드는 시안을 골라 주세요.'}
+                  : unpickedCount > 0 || awaitingChoiceCount > 0
+                    ? '항목마다 마음에 드는 시안을 골라 주세요.'
+                    : '시안이 올라오면 바로 확인하실 수 있어요.'}
               </p>
             </div>
             <button

@@ -309,6 +309,20 @@ export default function ProjectDetailPage() {
   };
 
   // 발주 사이트 링크·고객 공개 여부
+  // 시안 준비 중 표시 켜기/끄기 (시안이나 수정안을 올리면 자동으로 꺼진다)
+  const handleTogglePreparing = async (item: DesignItem) => {
+    if (!project) return;
+    try {
+      const repo = getProjectRepository();
+      const on = !item.preparing;
+      await repo.updateDesignItem(project.id, item.id, { preparing: on });
+      toast.success(on ? `[${item.name}] 고객 화면에 '시안 준비 중'으로 보입니다.` : `[${item.name}] '시안 준비 중' 표시를 껐습니다.`);
+      await loadProject();
+    } catch {
+      toast.error('저장하지 못했습니다. 다시 시도해 주세요.');
+    }
+  };
+
   const handleOrderLinks = async (item: DesignItem, updates: Partial<DesignItem>) => {
     if (!project) return;
     try {
@@ -1289,6 +1303,21 @@ export default function ProjectDetailPage() {
                               >
                                 <Trophy className="w-[14px] h-[14px] text-amber-600" />
                                 <span>{isWorldcupOn ? '월드컵 활성' : '월드컵 꺼짐'}</span>
+                              </button>
+
+                              {/* 시안 준비 중: 고객 화면에 표시, 시안을 올리면 자동으로 꺼짐 */}
+                              <button
+                                type="button"
+                                onClick={() => handleTogglePreparing(item)}
+                                className={`text-[13.8px] font-semibold px-3 py-[3px] rounded-full border transition-colors flex items-center gap-1.5 ${
+                                  item.preparing
+                                    ? 'bg-sky-50 text-sky-800 border-sky-300'
+                                    : 'bg-white text-zinc-500 border-zinc-200 hover:border-zinc-900 hover:text-zinc-900'
+                                }`}
+                                title="고객 화면에 '시안 준비 중'으로 표시합니다. 시안이나 수정안을 올리면 자동으로 꺼져요"
+                              >
+                                <Clock className="w-[14px] h-[14px]" />
+                                <span>{item.preparing ? '시안 준비 중' : '준비 중 표시'}</span>
                               </button>
 
                               {/* 레퍼런스: 평소엔 숫자만, 누르면 시안과 나란히 비교 */}

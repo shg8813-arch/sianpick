@@ -34,6 +34,13 @@ const COMPANIES_KEY_V2 = 'sianpick_companies_store_v2';
 const COMPANIES_KEY_V1 = 'sianpick_companies_store_v1';
 const STUDIO_PROFILE_KEY = 'sianpick_studio_profile_v1';
 
+/** 시안이나 수정안이 올라오면 그 항목의 '시안 준비 중' 표시를 끈다 */
+function clearPreparing(project: Project, itemIds: (string | undefined)[]): void {
+  const ids = new Set(itemIds.filter(Boolean));
+  if (ids.size === 0 || !project.designItems) return;
+  project.designItems = project.designItems.map((it) => (ids.has(it.id) && it.preparing ? { ...it, preparing: false } : it));
+}
+
 export class DemoProjectRepository implements IProjectRepository {
   private memoryCache: Map<string, Project[]> = new Map();
 
@@ -880,6 +887,7 @@ export class DemoProjectRepository implements IProjectRepository {
     };
 
     project.concepts = [...(project.concepts || []), newConcept];
+    clearPreparing(project, [newConcept.itemId]);
     this.saveStorage(projects);
     return newConcept;
   }
@@ -936,6 +944,7 @@ export class DemoProjectRepository implements IProjectRepository {
     });
 
     project.concepts = [...(project.concepts || []), ...newConcepts];
+    clearPreparing(project, newConcepts.map((c) => c.itemId));
     this.saveStorage(projects);
     return newConcepts;
   }
@@ -1054,6 +1063,7 @@ export class DemoProjectRepository implements IProjectRepository {
     };
 
     concept.versions = [...currentVersions, newVersion];
+    clearPreparing(project, [concept.itemId]);
     // 1차 시안 이미지(thumbnailUrl)는 그대로 둔다. 수정안은 versions 에만 쌓인다.
     concept.updatedAt = new Date().toISOString();
 

@@ -496,7 +496,14 @@ export function ClientDesignItemView({
             <span className="text-zinc-300">/</span>
             <span className="text-[11px] font-semibold text-zinc-400">디자인 항목</span>
           </div>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-zinc-900 tracking-tight">{item.name}</h2>
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-zinc-900 tracking-tight flex items-center gap-2 flex-wrap">
+            {item.name}
+            {item.preparing && (
+              <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-sky-50 text-sky-700 border border-sky-200 tracking-normal">
+                시안 준비 중
+              </span>
+            )}
+          </h2>
           {item.description && (
             <p className="text-xs sm:text-sm text-zinc-500 max-w-2xl leading-relaxed">{item.description}</p>
           )}
@@ -612,7 +619,9 @@ export function ClientDesignItemView({
         /* 1차: 아직 아무것도 안 골랐을 때 */
         itemConcepts.length === 0 ? (
           <div className="p-6 bg-white text-center text-xs text-zinc-400">
-            아직 올라온 시안이 없습니다. 디자이너가 시안을 올리면 여기에 보입니다.
+            {item.preparing
+              ? '디자이너가 시안을 준비하고 있어요. 올라오면 여기에 보입니다.'
+              : '아직 올라온 시안이 없습니다. 디자이너가 시안을 올리면 여기에 보입니다.'}
           </div>
         ) : (
           <div className="space-y-2.5">
