@@ -15,7 +15,7 @@ import {
   optionLabel,
   roundLabel,
 } from '@/lib/utils/rounds';
-import { Trophy, Check, RotateCcw, Palette, Compass, ExternalLink, Image as ImageIcon } from 'lucide-react';
+import { Trophy, Check, RotateCcw, Palette, Compass, ExternalLink, Hourglass, Image as ImageIcon } from 'lucide-react';
 
 /** 큰 화면 보기에 넘길 그림 한 장 */
 export interface ViewerSlide {
@@ -134,6 +134,28 @@ const meaningfulNote = (note?: string) =>
   note && !/^(제?\d+차 (수정 )?(시안|수정안)|최종 (확정 )?시안( 납품본)?|v\d+ 수정본)$/.test(note.trim()) ? note : undefined;
 
 /** 고객이 고른 1차 시안 하나의 진행 흐름: 1차 → 2차 → … → 최종 */
+/** 디자이너가 '준비 중'을 눌러 둔 자리: 시안 대신 보이는 그림 */
+function PreparingTile({ wide = false, label = '시안 준비 중' }: { wide?: boolean; label?: string }) {
+  return (
+    <div
+      className={`bg-white shadow-[0_12px_45px_rgba(0,0,0,0.035)] border border-zinc-100 overflow-hidden ${wide ? '' : 'flex flex-col'}`}
+      aria-label={label}
+    >
+      <div
+        className={`relative w-full ${wide ? 'aspect-[4/3] sm:aspect-[21/9] sm:max-h-72' : 'aspect-[4/3]'} bg-[repeating-linear-gradient(135deg,#f8fafc_0_14px,#f1f5f9_14px_28px)] flex flex-col items-center justify-center gap-3`}
+      >
+        <div className="w-14 h-14 rounded-full bg-white shadow-sm border border-zinc-200 flex items-center justify-center">
+          <Hourglass className="w-6 h-6 text-zinc-500 animate-[spin_3s_ease-in-out_infinite]" />
+        </div>
+        <div className="text-center space-y-0.5">
+          <p className="text-base font-extrabold text-zinc-800 tracking-tight">{label}</p>
+          <p className="text-xs text-zinc-500">디자이너가 만들고 있어요. 올라오면 여기서 바로 보실 수 있어요.</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function DraftTrack({
   item,
   chosen,
@@ -496,14 +518,7 @@ export function ClientDesignItemView({
             <span className="text-zinc-300">/</span>
             <span className="text-[11px] font-semibold text-zinc-400">디자인 항목</span>
           </div>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-zinc-900 tracking-tight flex items-center gap-2 flex-wrap">
-            {item.name}
-            {item.preparing && (
-              <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-sky-50 text-sky-700 border border-sky-200 tracking-normal">
-                시안 준비 중
-              </span>
-            )}
-          </h2>
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-zinc-900 tracking-tight">{item.name}</h2>
           {item.description && (
             <p className="text-xs sm:text-sm text-zinc-500 max-w-2xl leading-relaxed">{item.description}</p>
           )}
@@ -603,6 +618,11 @@ export function ClientDesignItemView({
             );
           })}
         </div>
+          {item.preparing && (
+            <div className="pt-4">
+              <PreparingTile wide />
+            </div>
+          )}
           {/* 수정 요청은 항목에 한 번만 */}
           {!isApproved && picks.length > 0 && (
             <InlineItemFeedback
@@ -618,11 +638,15 @@ export function ClientDesignItemView({
       ) : picks.length === 0 ? (
         /* 1차: 아직 아무것도 안 골랐을 때 */
         itemConcepts.length === 0 ? (
-          <div className="p-6 bg-white text-center text-xs text-zinc-400">
-            {item.preparing
-              ? '디자이너가 시안을 준비하고 있어요. 올라오면 여기에 보입니다.'
-              : '아직 올라온 시안이 없습니다. 디자이너가 시안을 올리면 여기에 보입니다.'}
-          </div>
+          item.preparing ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-6">
+              <PreparingTile />
+            </div>
+          ) : (
+            <div className="p-6 bg-white text-center text-xs text-zinc-400">
+              아직 올라온 시안이 없습니다. 디자이너가 시안을 올리면 여기에 보입니다.
+            </div>
+          )
         ) : (
           <div className="space-y-2.5">
             <p className="text-sm font-bold text-zinc-900 px-0.5">{gridHeading}</p>
@@ -640,6 +664,7 @@ export function ClientDesignItemView({
                   onPick={isApproved ? undefined : () => pickConcept(concept.id)}
                 />
               ))}
+              {item.preparing && <PreparingTile />}
             </div>
           </div>
         )
@@ -682,6 +707,8 @@ export function ClientDesignItemView({
             />
           )}
           </div>
+
+          {item.preparing && <PreparingTile wide label="수정안 준비 중" />}
 
           {/* 더 고를 수 있으면: 남은 1차 시안을 작게 */}
           {canPickMore && (

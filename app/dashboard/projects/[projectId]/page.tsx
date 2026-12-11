@@ -1305,21 +1305,6 @@ export default function ProjectDetailPage() {
                                 <span>{isWorldcupOn ? '월드컵 활성' : '월드컵 꺼짐'}</span>
                               </button>
 
-                              {/* 시안 준비 중: 고객 화면에 표시, 시안을 올리면 자동으로 꺼짐 */}
-                              <button
-                                type="button"
-                                onClick={() => handleTogglePreparing(item)}
-                                className={`text-[13.8px] font-semibold px-3 py-[3px] rounded-full border transition-colors flex items-center gap-1.5 ${
-                                  item.preparing
-                                    ? 'bg-sky-50 text-sky-800 border-sky-300'
-                                    : 'bg-white text-zinc-500 border-zinc-200 hover:border-zinc-900 hover:text-zinc-900'
-                                }`}
-                                title="고객 화면에 '시안 준비 중'으로 표시합니다. 시안이나 수정안을 올리면 자동으로 꺼져요"
-                              >
-                                <Clock className="w-[14px] h-[14px]" />
-                                <span>{item.preparing ? '시안 준비 중' : '준비 중 표시'}</span>
-                              </button>
-
                               {/* 레퍼런스: 평소엔 숫자만, 누르면 시안과 나란히 비교 */}
                               <button
                                 type="button"
@@ -1401,19 +1386,35 @@ export default function ProjectDetailPage() {
                         </div>
 
                         <div className="flex items-center gap-2 flex-wrap">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setBatchTargetItemId(item.id);
-                              batchFileInputRef.current?.click();
-                            }}
-                            disabled={isBatchUploading}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition-colors disabled:opacity-50"
-                            title="이미지를 한 장이든 여러 장이든 골라서 올립니다 (끌어다 놓아도 돼요)"
-                          >
-                            <UploadCloud className="w-3.5 h-3.5" />
-                            시안 올리기
-                          </button>
+                          {/* 시안 올리기 | 준비 중 (누르면 고객 화면에 '시안 준비 중' 그림, 올리면 자동으로 꺼짐) */}
+                          <div className="inline-flex rounded-xl shadow-sm overflow-hidden">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setBatchTargetItemId(item.id);
+                                batchFileInputRef.current?.click();
+                              }}
+                              disabled={isBatchUploading}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold whitespace-nowrap transition-colors disabled:opacity-50"
+                              title="이미지를 한 장이든 여러 장이든 골라서 올립니다 (끌어다 놓아도 돼요)"
+                            >
+                              <UploadCloud className="w-3.5 h-3.5" />
+                              시안 올리기
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleTogglePreparing(item)}
+                              className={`inline-flex items-center gap-1 px-3 py-2 text-xs font-bold whitespace-nowrap border-l transition-colors ${
+                                item.preparing
+                                  ? 'bg-amber-400 hover:bg-amber-500 text-zinc-900 border-amber-500'
+                                  : 'bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-700/30'
+                              }`}
+                              title="고객 화면에 '시안 준비 중' 그림을 보여 줍니다. 시안이나 수정안을 올리면 자동으로 꺼져요"
+                            >
+                              <Clock className="w-3.5 h-3.5" />
+                              {item.preparing ? '준비 중 ✓' : '준비 중'}
+                            </button>
+                          </div>
 
                           <button
                             type="button"
@@ -1471,21 +1472,7 @@ export default function ProjectDetailPage() {
                         <div className="text-center py-10 px-4 rounded-2xl border-2 border-dashed border-zinc-200 bg-zinc-50/50 flex flex-col items-center justify-center gap-3">
                           <Images className="w-8 h-8 text-zinc-300" />
                           <p className="text-xs text-zinc-500 font-medium">이 항목에 등록된 시안이 없습니다.</p>
-                          <div className="flex items-center gap-2 flex-wrap justify-center">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setBatchTargetItemId(item.id);
-                                batchFileInputRef.current?.click();
-                              }}
-                              disabled={isBatchUploading}
-                              className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-sm transition-colors flex items-center gap-1.5 disabled:opacity-50"
-                            >
-                              <UploadCloud className="w-3.5 h-3.5" />
-                              시안 올리기
-                            </button>
-                          </div>
-                          <p className="text-[11px] text-zinc-400">한 장이든 여러 장이든 한 번에 고르거나, 이미지를 여기로 끌어다 놓으세요.</p>
+                          <p className="text-[11px] text-zinc-400">이미지를 여기로 끌어다 놓거나 위의 시안 올리기를 누르세요. 아직이면 준비 중을 눌러 두세요.</p>
                         </div>
                       ) : itemPicks.length > 0 ? (
                         /* 고객이 고른 뒤: 고른 시안마다 왼쪽 고정 + 오른쪽 수정안 칸, 안 고른 1차 시안은 작게 */
