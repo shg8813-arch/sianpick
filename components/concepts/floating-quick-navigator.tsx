@@ -126,6 +126,16 @@ export function FloatingQuickNavigator({
                   </div>
 
                   <div className="flex items-center gap-1 shrink-0 ml-1.5">
+                    {!hasCandidate && item.preparing && (
+                      <span
+                        className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${
+                          isActive ? 'bg-sky-500 text-white' : 'bg-sky-50 text-sky-700 border border-sky-200'
+                        }`}
+                        title="디자이너가 시안을 준비하고 있어요"
+                      >
+                        준비 중
+                      </span>
+                    )}
                     {hasCandidate && (
                       <span
                         className={`w-4 h-4 rounded-full flex items-center justify-center ${
@@ -136,7 +146,7 @@ export function FloatingQuickNavigator({
                         <Check className="w-2.5 h-2.5 stroke-[3]" />
                       </span>
                     )}
-                    {!hasCandidate && isActive && (
+                    {!hasCandidate && !item.preparing && isActive && (
                       <ChevronRight className="w-3.5 h-3.5 text-zinc-400" />
                     )}
                   </div>
@@ -270,6 +280,14 @@ export function FloatingQuickNavigator({
                         >
                           <Check className="w-2.5 h-2.5 stroke-[3]" />
                           선택됨
+                        </span>
+                      ) : item.preparing ? (
+                        <span
+                          className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                            isActive ? 'bg-sky-500 text-white' : 'bg-sky-50 text-sky-700 border border-sky-200'
+                          }`}
+                        >
+                          시안 준비 중
                         </span>
                       ) : (
                         <span

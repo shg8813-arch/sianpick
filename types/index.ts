@@ -88,6 +88,7 @@ export interface DesignItem {
   referenceImages?: ReferenceImage[]; // 고객이 보내 준 참고 이미지 (필요할 때 시안과 나란히 비교)
   orderLinks?: OrderLink[]; // 발주(인쇄·제작) 사이트 링크. 디자이너용
   orderLinksPublic?: boolean; // true면 고객 화면에도 발주 링크를 보여 준다 (기본 비공개)
+  preparing?: boolean; // 디자이너가 시안(또는 다음 수정안)을 준비 중. 고객 화면에 '시안 준비 중'으로 보이고, 고객이 할 일로 세지 않는다. 시안을 올리면 자동으로 꺼진다
   createdAt: string;
   concepts?: Concept[];
 }
