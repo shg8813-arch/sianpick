@@ -8,6 +8,7 @@ import { OrderLinksView } from '@/components/order-links/order-links';
 import { groupOf, itemGroups } from '@/lib/utils/choice-groups';
 import { conceptLabel } from '@/lib/utils/concept-label';
 import {
+  awaitingClient,
   DraftRound,
   draftRounds,
   originalImage,
@@ -211,6 +212,8 @@ function DraftTrack({
   const earlierBlocks = blocks.slice(0, -1);
   const current = !choosingRound ? lastBlock.options.find((o) => o.id === lastBlock.pickedId) : undefined;
   const isFinalNow = Boolean(lastBlock.round?.isFinal);
+  // 새 수정안이 하나만 왔고 고객이 아직 확인하지 않았으면 "이걸로 할게요"로 확인받는다
+  const needsConfirm = !isApproved && !choosingRound && Boolean(current) && awaitingClient(chosen, selection);
 
   const openBlock = (b: Block, id: string) =>
     onOpenViewer({
@@ -321,6 +324,17 @@ function DraftTrack({
                     <ExternalLink className="w-3.5 h-3.5 text-blue-600" />
                     <span>{chosen.linkTitle || '시안 링크'}</span>
                   </a>
+                )}
+                {needsConfirm && current && (
+                  <button
+                    type="button"
+                    onClick={() => run(current.id, () => onSelectVersion(item.id, current.id))}
+                    disabled={Boolean(busyId)}
+                    className="px-3 py-1.5 bg-zinc-900 hover:bg-zinc-700 text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    <span>{busyId === current.id ? '저장하는 중…' : '이걸로 할게요'}</span>
+                  </button>
                 )}
                 {!isApproved &&
                   (lastBlock.options.length > 1 && lastBlock.round ? (

@@ -43,6 +43,20 @@ export function draftRounds(concept: Concept | null | undefined, selection?: Sel
     });
 }
 
+/**
+ * 고객이 아직 확인하지 않은 새 수정안이 있는지.
+ * 수정안이 올라오면 고객이 그 차수의 안을 "이걸로 할게요"로 골라야 확인한 것으로 본다.
+ * (안이 하나뿐인 최종 시안은 최종 승인으로 확인한다)
+ */
+export function awaitingClient(concept: Concept | null | undefined, selection?: Selection | null): boolean {
+  const rounds = draftRounds(concept, selection);
+  const last = rounds[rounds.length - 1];
+  if (!last) return false;
+  if (selection?.versionId && last.options.some((o) => o.id === selection.versionId)) return false;
+  if (last.isFinal && last.options.length === 1) return false;
+  return true;
+}
+
 /** 지금 이 항목의 "현재 결과" 이미지 정보: 마지막으로 결정된 안 (없으면 원본) */
 export function currentDraft(
   concept: Concept,

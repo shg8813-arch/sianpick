@@ -10,6 +10,8 @@ interface FloatingQuickNavigatorProps {
   selections: Selection[];
   shareToken: string;
   selectedItemsCount: number;
+  /** 항목이 끝났는지 (체크 표시). 없으면 고른 시안이 있는지로 본다 */
+  isItemDone?: (item: DesignItem) => boolean;
   isApproved?: boolean;
   canApprove?: boolean;
   onApprove?: () => void;
@@ -21,6 +23,7 @@ export function FloatingQuickNavigator({
   selections,
   shareToken,
   selectedItemsCount,
+  isItemDone,
   isApproved = false,
   canApprove = false,
   onApprove,
@@ -98,7 +101,7 @@ export function FloatingQuickNavigator({
           <div className="py-1.5 space-y-1 max-h-[50vh] overflow-y-auto">
             {designItems.map((item, idx) => {
               const isActive = item.id === activeItemId;
-              const hasCandidate = selections.some((s) => s.itemId === item.id);
+              const hasCandidate = isItemDone ? isItemDone(item) : selections.some((s) => s.itemId === item.id);
 
               return (
                 <button
@@ -231,7 +234,7 @@ export function FloatingQuickNavigator({
             <div className="overflow-y-auto space-y-1.5 py-1">
               {designItems.map((item, idx) => {
                 const isActive = item.id === activeItemId;
-                const hasCandidate = selections.some((s) => s.itemId === item.id);
+                const hasCandidate = isItemDone ? isItemDone(item) : selections.some((s) => s.itemId === item.id);
                 const count = concepts.filter((c) => c.itemId === item.id).length;
 
                 return (
