@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { buildShareMessage } from '@/lib/utils/share-message';
 import Link from 'next/link';
 import { Project } from '@/types';
 import { formatDateKR, getProjectStatusLabel } from '@/lib/utils/format';
@@ -32,8 +33,8 @@ export function ProjectCard({ project, onDelete }: ProjectCardProps) {
     e.preventDefault();
     e.stopPropagation();
     const shareUrl = `${window.location.origin}/share/${project.shareToken}`;
-    navigator.clipboard.writeText(shareUrl);
-    toast.success('고객에게 보낼 링크를 복사했습니다.');
+    navigator.clipboard.writeText(buildShareMessage(project, shareUrl));
+    toast.success('안내 문구와 링크를 복사했습니다.');
   };
 
   return (

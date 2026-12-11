@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { buildShareMessage } from '@/lib/utils/share-message';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Navbar } from '@/components/shared/navbar';
@@ -200,8 +201,8 @@ export default function ProjectDetailPage() {
   // Copy client share link
   const handleCopyLink = () => {
     const shareUrl = `${window.location.origin}/share/${project.shareToken}`;
-    navigator.clipboard.writeText(shareUrl);
-    toast.success('고객에게 보낼 링크를 복사했습니다. 카톡이나 문자에 붙여 넣어 주세요.');
+    navigator.clipboard.writeText(buildShareMessage(project, shareUrl));
+    toast.success('프로젝트 이름이 들어간 안내 문구와 링크를 복사했습니다. 카톡이나 문자에 붙여 넣어 주세요.');
   };
 
   // Add Design Item (직접 입력 생성)
