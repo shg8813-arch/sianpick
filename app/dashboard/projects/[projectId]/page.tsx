@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { itemFeedbackLimit, itemFeedbackUsed, projectFeedbackSummary } from '@/lib/utils/feedback-limit';
+import { buildShareMessage } from '@/lib/utils/share-message';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Navbar } from '@/components/shared/navbar';
@@ -200,8 +202,8 @@ export default function ProjectDetailPage() {
   // Copy client share link
   const handleCopyLink = () => {
     const shareUrl = `${window.location.origin}/share/${project.shareToken}`;
-    navigator.clipboard.writeText(shareUrl);
-    toast.success('고객에게 보낼 링크를 복사했습니다. 카톡이나 문자에 붙여 넣어 주세요.');
+    navigator.clipboard.writeText(buildShareMessage(project, shareUrl));
+    toast.success('프로젝트 이름이 들어간 안내 문구와 링크를 복사했습니다. 카톡이나 문자에 붙여 넣어 주세요.');
   };
 
   // Add Design Item (직접 입력 생성)
@@ -343,6 +345,18 @@ export default function ProjectDetailPage() {
       const repo = getProjectRepository();
       await repo.updateDesignItem(project.id, item.id, { maxPicks });
       toast.success(`[${item.name}] 고객이 시안을 ${maxPicks}개까지 고를 수 있어요.`);
+      await loadProject();
+    } catch {
+      toast.error('항목 설정 변경 중 오류가 발생했습니다.');
+    }
+  };
+
+  // 이 항목에서 고객이 보낼 수 있는 수정 요청 횟수
+  const handleChangeFeedbackLimit = async (item: DesignItem, feedbackLimit: number) => {
+    try {
+      const repo = getProjectRepository();
+      await repo.updateDesignItem(project.id, item.id, { feedbackLimit });
+      toast.success(`[${item.name}] 수정 요청을 ${feedbackLimit}회까지 받을 수 있어요.`);
       await loadProject();
     } catch {
       toast.error('항목 설정 변경 중 오류가 발생했습니다.');
@@ -578,17 +592,6 @@ export default function ProjectDetailPage() {
   };
 
   // Add Feedback Allowed Count
-  const handleAddTokens = async (amount = 5) => {
-    try {
-      const repo = getProjectRepository();
-      const newTotal = await repo.addFeedbackTokens(project.id, amount);
-      setProject({ ...project, feedbackTokensTotal: newTotal });
-      toast.success(`고객 수정 요청 횟수를 ${amount}회 늘렸습니다. (총 ${newTotal}회)`);
-      await loadProject();
-    } catch {
-      toast.error('횟수를 늘리지 못했습니다. 잠시 후 다시 시도해 주세요.');
-    }
-  };
 
   // Add Revision Count
   const handleAddRevisions = async (amount = 3) => {
@@ -786,18 +789,10 @@ export default function ProjectDetailPage() {
 
             <div className="p-3 bg-zinc-50/80">
               <div className="flex items-center justify-between">
-                <span className="text-zinc-500">고객 수정 요청 횟수</span>
-                <button
-                  type="button"
-                  onClick={() => handleAddTokens(5)}
-                  className="text-[10px] px-1.5 py-0.5 bg-blue-100 hover:bg-blue-200 text-blue-800 font-bold rounded shadow-sm transition-colors"
-                  title="고객이 보낼 수 있는 수정 요청 횟수를 5회 늘립니다"
-                >
-                  +5회
-                </button>
+                <span className="text-zinc-500">고객 수정 요청 (항목별)</span>
               </div>
               <p className="text-lg font-bold text-zinc-900 mt-0.5 font-mono">
-                남음 {Math.max(0, (project.feedbackTokensTotal ?? 5) - (project.feedbackTokensUsed ?? 0))} / {project.feedbackTokensTotal ?? 5}회
+                남음 {projectFeedbackSummary(project).remaining} / {projectFeedbackSummary(project).total}회
               </p>
             </div>
 
@@ -1086,15 +1081,8 @@ export default function ProjectDetailPage() {
               <div className="bg-white rounded-2xl p-6 border border-zinc-200/90 shadow-sm space-y-3">
                 <h3 className="font-bold text-sm text-zinc-900">고객 수정 요청 횟수</h3>
                 <p className="text-xs text-zinc-500 leading-relaxed">
-                  고객이 횟수를 다 썼는데 수정을 더 받기로 했다면 여기서 늘려 주세요.
+                  수정 요청 횟수는 항목마다 따로예요 (기본 5회). 디자인 항목 탭에서 각 항목의 &lsquo;수정 요청&rsquo; 칸 숫자를 바꿔 늘리거나 줄일 수 있어요.
                 </p>
-                <button
-                  type="button"
-                  onClick={() => handleAddTokens(5)}
-                  className="w-full py-2.5 rounded-xl border border-zinc-200 hover:bg-zinc-50 text-xs font-bold text-blue-700 transition-colors"
-                >
-                  수정 요청 +5회
-                </button>
               </div>
             </div>
           </div>
@@ -1361,6 +1349,34 @@ export default function ProjectDetailPage() {
                                   <span>개</span>
                                 </label>
                               )}
+                              {(() => {
+                                const limit = itemFeedbackLimit(item, project);
+                                const used = itemFeedbackUsed(item, comments, concepts);
+                                return (
+                                  <label
+                                    className="text-[13.8px] font-semibold px-3 py-[3px] rounded-full border bg-white text-zinc-600 border-zinc-200 flex items-center gap-1.5"
+                                    title="고객이 이 항목에서 보낼 수 있는 수정 요청 횟수"
+                                  >
+                                    <span>수정 요청</span>
+                                    <span className="text-zinc-400 font-mono">{used} /</span>
+                                    <input
+                                      key={limit}
+                                      type="number"
+                                      min={0}
+                                      max={99}
+                                      defaultValue={limit}
+                                      onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+                                      onBlur={(e) => {
+                                        const n = Math.min(99, Math.max(0, Math.round(Number(e.target.value) || 0)));
+                                        e.target.value = String(n);
+                                        if (n !== limit) handleChangeFeedbackLimit(item, n);
+                                      }}
+                                      className="w-9 bg-transparent font-bold text-zinc-900 text-center outline-none border-b border-zinc-300 focus:border-zinc-900"
+                                    />
+                                    <span>회</span>
+                                  </label>
+                                );
+                              })()}
                             </div>
                             <div className="text-[13.8px] text-zinc-500 mt-1">
                               <InlineEditText

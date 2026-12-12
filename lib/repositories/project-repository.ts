@@ -44,6 +44,7 @@ export interface IProjectRepository {
       maxRevisionCount: number;
       maxSelectionCount: number;
       feedbackTokensTotal?: number;
+      feedbackPerItem?: number;
       watermarkEnabled?: boolean;
       downloadEnabled?: boolean;
       worldcupEnabled?: boolean;
