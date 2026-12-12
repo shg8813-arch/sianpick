@@ -14,6 +14,8 @@ export function itemFeedbackUsed(item: DesignItem, comments: PinComment[], conce
   return comments.filter(
     (c) =>
       c.authorType === 'client' &&
+      !c.deleted &&
+      !c.replyToId &&
       (c.itemId === item.id || (!c.itemId && concepts.some((k) => k.id === c.conceptId && k.itemId === item.id)))
   ).length;
 }

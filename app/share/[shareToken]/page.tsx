@@ -179,7 +179,9 @@ export default function ClientSharePage() {
     const itemFeedbacks = comments.filter(
       (c) =>
         (c.itemId === item.id || itemConceptIds.includes(c.conceptId)) &&
-        c.authorType === 'client'
+        c.authorType === 'client' &&
+        !c.deleted &&
+        !c.replyToId
     );
     const hasAdminChecked = itemFeedbacks.some((c) => c.status === 'resolved');
     const uncheckedCount = itemFeedbacks.filter((c) => c.status !== 'resolved').length;
@@ -229,6 +231,13 @@ export default function ClientSharePage() {
       positionY: data.positionY,
       status: 'open',
     });
+    await loadProject();
+  };
+
+  // 확인 전 수정 요청 고치기·지우기
+  const handleUpdateComment = async (commentId: string, updates: { content?: string; deleted?: boolean }) => {
+    const repo = getProjectRepository();
+    await repo.updateComment(project.id, commentId, updates);
     await loadProject();
   };
 
@@ -421,6 +430,7 @@ export default function ClientSharePage() {
               onUnselectConcept={handleUnselectConcept}
               onOpenReferences={() => setRefItemId(item.id)}
               onAddComment={handleAddComment}
+              onUpdateComment={handleUpdateComment}
             />
           ))}
         </div>

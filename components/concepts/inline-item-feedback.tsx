@@ -17,6 +17,8 @@ interface InlineItemFeedbackProps {
     authorName: string;
     authorType: 'designer' | 'client';
   }) => Promise<void>;
+  /** 확인 전 수정 요청 고치기(content)·지우기(deleted) */
+  onUpdateComment?: (commentId: string, updates: { content?: string; deleted?: boolean }) => Promise<void>;
 }
 
 function formatExactDateTime(dateString: string): string {
@@ -42,9 +44,13 @@ export function InlineItemFeedback({
   tokensRemaining = 5,
   tokensTotal = 5,
   onAddComment,
+  onUpdateComment,
 }: InlineItemFeedbackProps) {
   const [content, setContent] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editText, setEditText] = useState('');
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   // If no concept is selected, do not render feedback box
   if (!selectedConcept) {
@@ -53,8 +59,40 @@ export function InlineItemFeedback({
 
   // Filter comments for this item and sort chronologically (earliest to latest)
   const itemComments = comments
-    .filter((c) => c.itemId === item.id)
+    .filter((c) => c.itemId === item.id && !c.deleted && !c.replyToId && c.authorType === 'client')
     .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+  const repliesOf = (id: string) =>
+    comments
+      .filter((c) => c.replyToId === id && !c.deleted)
+      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+
+  const saveEdit = async (id: string) => {
+    if (!onUpdateComment || !editText.trim()) return;
+    try {
+      setBusyId(id);
+      await onUpdateComment(id, { content: editText.trim() });
+      setEditingId(null);
+      toast.success('수정 요청을 고쳤습니다. (횟수는 그대로예요)');
+    } catch (err: any) {
+      toast.error(err?.message || '고치지 못했습니다. 잠시 후 다시 시도해 주세요.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const remove = async (id: string) => {
+    if (!onUpdateComment) return;
+    if (!window.confirm('이 수정 요청을 지울까요? 지우면 횟수 1회를 돌려받아요.')) return;
+    try {
+      setBusyId(id);
+      await onUpdateComment(id, { deleted: true });
+      toast.success('수정 요청을 지웠습니다. 횟수 1회를 돌려받았어요.');
+    } catch (err: any) {
+      toast.error(err?.message || '지우지 못했습니다. 잠시 후 다시 시도해 주세요.');
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const canWriteFeedback = tokensRemaining > 0;
 
@@ -128,9 +166,75 @@ export function InlineItemFeedback({
                 </div>
               </div>
 
-              <p className="text-xs sm:text-sm text-zinc-800 leading-relaxed whitespace-pre-wrap pl-6 sm:pl-7 border-l-2 border-zinc-200">
-                {comment.content}
-              </p>
+              {editingId === comment.id ? (
+                <div className="space-y-2 pl-6 sm:pl-7">
+                  <textarea
+                    value={editText}
+                    onChange={(e) => setEditText(e.target.value)}
+                    rows={3}
+                    autoFocus
+                    className="w-full px-3 py-2 text-sm bg-white focus:outline-none border border-zinc-300 focus:border-zinc-900 resize-none leading-relaxed"
+                  />
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditingId(null)}
+                      className="px-3 py-1.5 text-xs font-semibold text-zinc-600 hover:text-zinc-900"
+                    >
+                      취소
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => saveEdit(comment.id)}
+                      disabled={busyId === comment.id || !editText.trim()}
+                      className="px-3 py-1.5 text-xs font-semibold bg-zinc-900 text-white disabled:opacity-40"
+                    >
+                      {busyId === comment.id ? '저장하는 중…' : '고친 내용 저장'}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <p className="text-xs sm:text-sm text-zinc-800 leading-relaxed whitespace-pre-wrap pl-6 sm:pl-7 border-l-2 border-zinc-200">
+                    {comment.content}
+                    {comment.updatedAt && <span className="ml-1.5 text-[11px] text-zinc-400">(고침)</span>}
+                  </p>
+                  {onUpdateComment && comment.status !== 'resolved' && (
+                    <div className="flex items-center gap-3 pl-6 sm:pl-7 text-[11px] font-semibold">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingId(comment.id);
+                          setEditText(comment.content);
+                        }}
+                        disabled={busyId !== null}
+                        className="text-zinc-500 hover:text-zinc-900 underline-offset-2 hover:underline"
+                      >
+                        고치기
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => remove(comment.id)}
+                        disabled={busyId !== null}
+                        className="text-zinc-500 hover:text-rose-600 underline-offset-2 hover:underline"
+                      >
+                        지우기
+                      </button>
+                      <span className="font-normal text-zinc-400">디자이너가 확인하기 전까지 고치거나 지울 수 있어요</span>
+                    </div>
+                  )}
+                </>
+              )}
+
+              {repliesOf(comment.id).map((r) => (
+                <div key={r.id} className="ml-6 sm:ml-7 p-3 bg-blue-50/70 border border-blue-100 space-y-1">
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-bold text-blue-800">디자이너 답변</span>
+                    <span className="font-mono text-blue-400">{formatExactDateTime(r.createdAt)}</span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-zinc-800 leading-relaxed whitespace-pre-wrap">{r.content}</p>
+                </div>
+              ))}
             </div>
           ))}
         </div>

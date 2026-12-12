@@ -254,6 +254,10 @@ export class SupabaseProjectRepository implements IProjectRepository {
     return this.fallbackRepo.updateCommentStatus(projectId, commentId, status);
   }
 
+  async updateComment(projectId: string, commentId: string, updates: { content?: string; deleted?: boolean }): Promise<void> {
+    return this.fallbackRepo.updateComment(projectId, commentId, updates);
+  }
+
   async submitRevisionRequest(
     projectId: string,
     content: string

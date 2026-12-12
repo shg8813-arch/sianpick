@@ -112,6 +112,8 @@ export interface IProjectRepository {
     comment: Omit<PinComment, 'id' | 'createdAt'>
   ): Promise<PinComment>;
   updateCommentStatus(projectId: string, commentId: string, status: 'open' | 'resolved'): Promise<void>;
+  /** 고객이 확인 전 수정 요청을 고치거나(content) 지운다(deleted) */
+  updateComment(projectId: string, commentId: string, updates: { content?: string; deleted?: boolean }): Promise<void>;
 
   // Revisions
   submitRevisionRequest(

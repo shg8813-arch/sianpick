@@ -1088,7 +1088,7 @@ export class DemoProjectRepository implements IProjectRepository {
 
     const newComment: PinComment = {
       ...commentData,
-      id: `comment-${Date.now()}`,
+      id: `comment-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       createdAt: new Date().toISOString(),
     };
 
@@ -1106,6 +1106,22 @@ export class DemoProjectRepository implements IProjectRepository {
     );
 
     return newComment;
+  }
+
+  async updateComment(
+    projectId: string,
+    commentId: string,
+    updates: { content?: string; deleted?: boolean }
+  ): Promise<void> {
+    const projects = this.getStorage();
+    const project = projects.find((p) => p.id === projectId);
+    const comment = project?.comments?.find((c) => c.id === commentId);
+    if (!project || !comment) throw new Error('수정 요청을 찾을 수 없습니다.');
+    if (comment.status === 'resolved') throw new Error('디자이너가 이미 확인한 요청은 바꿀 수 없어요.');
+    if (typeof updates.content === 'string') comment.content = updates.content;
+    if (updates.deleted) comment.deleted = true;
+    comment.updatedAt = new Date().toISOString();
+    this.saveStorage(projects);
   }
 
   async updateCommentStatus(
