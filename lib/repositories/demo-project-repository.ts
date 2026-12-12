@@ -659,6 +659,7 @@ export class DemoProjectRepository implements IProjectRepository {
     maxRevisionCount: number;
     maxSelectionCount: number;
     feedbackTokensTotal?: number;
+    feedbackPerItem?: number;
     watermarkEnabled?: boolean;
     downloadEnabled?: boolean;
     worldcupEnabled?: boolean;
@@ -696,6 +697,7 @@ export class DemoProjectRepository implements IProjectRepository {
       downloadEnabled: data.downloadEnabled !== false,
       worldcupEnabled: data.worldcupEnabled ?? true,
       feedbackTokensTotal: data.feedbackTokensTotal || 5,
+      feedbackPerItem: data.feedbackPerItem,
       feedbackTokensUsed: 0,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),

@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { projectFeedbackSummary } from '@/lib/utils/feedback-limit';
 import Link from 'next/link';
 import { Project } from '@/types';
 import { formatDateKR, getProjectStatusLabel } from '@/lib/utils/format';
@@ -95,7 +96,7 @@ export function ProjectCard({ project, onDelete }: ProjectCardProps) {
               : '남은 수정 요청'}
           </span>
           <span className="font-semibold text-zinc-800 font-mono">
-            {Math.max(0, (project.feedbackTokensTotal ?? 5) - (project.feedbackTokensUsed ?? 0))} / {project.feedbackTokensTotal ?? 5}회
+            {projectFeedbackSummary(project).remaining} / {projectFeedbackSummary(project).total}회
           </span>
         </div>
       </div>

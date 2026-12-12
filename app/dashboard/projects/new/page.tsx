@@ -105,6 +105,7 @@ function NewProjectForm() {
         description: description.trim() || undefined,
         dueDate: dueDate || undefined,
         feedbackTokensTotal: Number(feedbackLimit) || 5,
+        feedbackPerItem: Number(feedbackLimit) || 5,
         maxRevisionCount: Number(maxRevisionCount) || 3,
         maxSelectionCount: Number(maxSelectionCount) || 1,
         watermarkEnabled,
@@ -265,7 +266,7 @@ function NewProjectForm() {
 
               <div>
                 <label className="block text-xs font-bold text-zinc-700 mb-1">
-                  피드백 작성 가능 횟수 (기본 5개)
+                  항목마다 수정 요청 횟수 (기본 5회, 항목별로 바꿀 수 있어요)
                 </label>
                 <input
                   type="number"

@@ -14,6 +14,7 @@ import { ConfirmationModal } from '@/components/shared/confirmation-modal';
 import { FinalApprovalModal } from '@/components/revisions/final-approval-modal';
 import { getProjectStatusLabel, formatDateTimeKR } from '@/lib/utils/format';
 import { conceptLabel } from '@/lib/utils/concept-label';
+import { itemFeedbackLimit, itemFeedbackRemaining } from '@/lib/utils/feedback-limit';
 import { awaitingClient, currentDraft, draftRounds, optionLabel, roundLabel } from '@/lib/utils/rounds';
 import {
   Layers,
@@ -128,10 +129,6 @@ export default function ClientSharePage() {
   const comments = project.comments || [];
   const selections = project.selections || [];
   const statusInfo = getProjectStatusLabel(project.status);
-  const defaultTokens = 5;
-  const tokensTotal = project.feedbackTokensTotal ?? defaultTokens;
-  const tokensUsed = project.feedbackTokensUsed ?? (comments.filter((c) => c.authorType === 'client').length || 0);
-  const remainingTokens = Math.max(0, tokensTotal - tokensUsed);
   const isApproved = project.status === 'approved';
   const isProjectWorldcupEnabled = project.worldcupEnabled === true;
 
@@ -412,8 +409,8 @@ export default function ClientSharePage() {
               concepts={concepts}
               selections={selections}
               comments={comments}
-              remainingTokens={remainingTokens}
-              tokensTotal={tokensTotal}
+              remainingTokens={itemFeedbackRemaining(item, comments, project.concepts || [], project)}
+              tokensTotal={itemFeedbackLimit(item, project)}
               canRunWorldcup={isProjectWorldcupEnabled && item.worldcupEnabled === true}
               shareToken={shareToken}
               isApproved={isApproved}

@@ -1,6 +1,7 @@
 'use client';
 
 import { groupOf, itemGroups } from '@/lib/utils/choice-groups';
+import { projectFeedbackSummary } from '@/lib/utils/feedback-limit';
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
@@ -105,9 +106,7 @@ export default function ClientSummaryPage() {
   const concepts = project.concepts || [];
   const selections = project.selections || [];
   const comments = project.comments || [];
-  const tokensTotal = project.feedbackTokensTotal ?? 5;
-  const tokensUsed = project.feedbackTokensUsed ?? comments.filter((c) => c.authorType === 'client').length;
-  const remainingRequests = Math.max(0, tokensTotal - tokensUsed);
+  const remainingRequests = projectFeedbackSummary(project).remaining;
   const isApproved = project.status === 'approved';
   const statusInfo = getProjectStatusLabel(project.status);
 
@@ -243,7 +242,7 @@ export default function ClientSummaryPage() {
                   </span>
                 </div>
                 <span className="text-[11px] text-zinc-400 block mt-1">
-                  남은 수정 요청: <strong>{remainingRequests}회</strong>
+                  남은 수정 요청: 항목 합계 <strong>{remainingRequests}회</strong>
                 </span>
               </div>
 
