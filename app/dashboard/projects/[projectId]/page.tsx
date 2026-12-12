@@ -170,6 +170,11 @@ export default function ProjectDetailPage() {
     loadProject();
   }, [projectId]);
 
+  // 디자이너 답변 입력 상태
+  const [replyOpenId, setReplyOpenId] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState('');
+  const [isReplying, setIsReplying] = useState(false);
+
   if (isLoading || !project) {
     return (
       <div className="min-h-screen flex flex-col bg-[#FAF9F5]">
@@ -606,6 +611,88 @@ export default function ProjectDetailPage() {
     }
   };
 
+  // 디자이너 답변 달기
+  const handleReply = async (parent: PinComment) => {
+    if (!replyText.trim()) return;
+    try {
+      setIsReplying(true);
+      const repo = getProjectRepository();
+      await repo.addComment({
+        projectId: project.id,
+        conceptId: parent.conceptId,
+        itemId: parent.itemId,
+        authorType: 'designer',
+        authorName: '디자이너',
+        content: replyText.trim(),
+        replyToId: parent.id,
+        status: 'open',
+      });
+      setReplyText('');
+      setReplyOpenId(null);
+      toast.success('답변을 달았습니다. 고객 화면에 바로 보여요.');
+      await loadProject();
+    } catch {
+      toast.error('답변을 저장하지 못했습니다.');
+    } finally {
+      setIsReplying(false);
+    }
+  };
+  const renderReplies = (parent: PinComment) => {
+    const replies = comments
+      .filter((r) => r.replyToId === parent.id && !r.deleted)
+      .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+    return (
+      <div className="mt-3 space-y-2">
+        {replies.map((r) => (
+          <div key={r.id} className="ml-3 pl-3 border-l-2 border-blue-200 text-xs sm:text-sm">
+            <div className="flex items-center gap-2 text-[11px] mb-0.5">
+              <span className="font-bold text-blue-700">내 답변</span>
+              <span className="text-zinc-400 font-mono">{formatDateTimeKR(r.createdAt)}</span>
+            </div>
+            <p className="text-zinc-700 whitespace-pre-wrap leading-relaxed">{r.content}</p>
+          </div>
+        ))}
+        {replyOpenId === parent.id ? (
+          <div className="ml-3 space-y-2">
+            <textarea
+              value={replyText}
+              onChange={(e) => setReplyText(e.target.value)}
+              rows={2}
+              autoFocus
+              placeholder="고객에게 보일 답변을 적어 주세요"
+              className="w-full px-3 py-2 text-sm border border-zinc-300 rounded-xl focus:outline-none focus:border-zinc-900 resize-none"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => { setReplyOpenId(null); setReplyText(''); }}
+                className="px-3 py-1.5 text-xs font-semibold text-zinc-500 hover:text-zinc-900"
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                onClick={() => handleReply(parent)}
+                disabled={isReplying || !replyText.trim()}
+                className="px-3 py-1.5 text-xs font-bold rounded-xl bg-zinc-900 text-white disabled:opacity-40"
+              >
+                {isReplying ? '보내는 중…' : '답변 보내기'}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => { setReplyOpenId(parent.id); setReplyText(''); }}
+            className="ml-3 text-[11px] font-semibold text-blue-600 hover:underline"
+          >
+            답변 달기
+          </button>
+        )}
+      </div>
+    );
+  };
+
   // Toggle feedback comment status (Admin check button)
   const handleToggleFeedbackStatus = async (commentId: string, currentStatus: 'open' | 'resolved') => {
     try {
@@ -984,13 +1071,13 @@ export default function ProjectDetailPage() {
                   </button>
                 </div>
 
-                {comments.filter((c) => c.authorType === 'client').length === 0 ? (
+                {comments.filter((c) => c.authorType === 'client' && !c.deleted && !c.replyToId).length === 0 ? (
                   <p className="text-xs text-zinc-400 py-6 text-center">
                     아직 받은 수정 요청이 없습니다. 고객이 시안을 고르고 요청을 보내면 여기에 보입니다.
                   </p>
                 ) : (
                   comments
-                    .filter((c) => c.authorType === 'client')
+                    .filter((c) => c.authorType === 'client' && !c.deleted && !c.replyToId)
                     .slice()
                     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
                     .slice(0, 5)
@@ -1185,8 +1272,10 @@ export default function ProjectDetailPage() {
                   const itemFeedbacks = comments
                     .filter(
                       (c) =>
-                        c.itemId === item.id ||
-                        (!c.itemId && itemConcepts.some((ic) => ic.id === c.conceptId))
+                        !c.deleted &&
+                        !c.replyToId &&
+                        (c.itemId === item.id ||
+                          (!c.itemId && itemConcepts.some((ic) => ic.id === c.conceptId)))
                     )
                     .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
                   const isWorldcupOn = item.worldcupEnabled !== false;
@@ -1692,7 +1781,9 @@ export default function ProjectDetailPage() {
 
                                   <p className="text-xs sm:text-sm text-zinc-800 whitespace-pre-wrap leading-relaxed pl-1">
                                     {fb.content}
+                                    {fb.updatedAt && <span className="ml-1.5 text-[11px] text-zinc-400">(고객이 고침)</span>}
                                   </p>
+                                  {renderReplies(fb)}
                                 </div>
                               );
                             })}
@@ -1798,13 +1889,13 @@ export default function ProjectDetailPage() {
               </p>
             </div>
 
-            {comments.length === 0 ? (
+            {comments.filter((c) => !c.deleted && !c.replyToId).length === 0 ? (
               <p className="text-xs text-zinc-400 py-12 text-center">
                 아직 등록된 코멘트가 없습니다.
               </p>
             ) : (
               <div className="divide-y divide-zinc-100">
-                {comments.map((comment) => {
+                {comments.filter((c) => !c.deleted && !c.replyToId).map((comment) => {
                   const targetConcept = concepts.find((c) => c.id === comment.conceptId);
                   const isResolved = comment.status === 'resolved';
 
@@ -1836,7 +1927,9 @@ export default function ProjectDetailPage() {
                         </p>
                         <span className="text-[11px] text-zinc-400 block">
                           작성일시: {formatDateTimeKR(comment.createdAt)}
+                          {comment.updatedAt && ' · 고객이 고침'}
                         </span>
+                        {comment.authorType === 'client' && renderReplies(comment)}
                       </div>
 
                       <div className="flex items-center gap-2">

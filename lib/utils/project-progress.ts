@@ -19,7 +19,7 @@ export function getProjectProgress(project: Project): ProjectProgress {
   const concepts = project.concepts || [];
   const selections = project.selections || [];
   const openRequests = (project.comments || []).filter(
-    (c) => c.authorType === 'client' && c.status !== 'resolved'
+    (c) => c.authorType === 'client' && !c.deleted && c.status !== 'resolved'
   ).length;
   const picked = items.filter((it) => selections.some((s) => s.itemId === it.id)).length;
 

@@ -1,4 +1,4 @@
-import { Project } from '@/types';
+import { PinComment, Project } from '@/types';
 
 const VALID_STATUS = new Set(['draft', 'in_review', 'revising', 'approved']);
 
@@ -8,6 +8,31 @@ function unionById<T extends { id?: string }>(server: T[] = [], client: T[] = []
   for (const item of server) (item?.id ? map.set(item.id, item) : noId.push(item));
   for (const item of client) (item?.id ? map.set(item.id, item) : noId.push(item));
   return [...Array.from(map.values()), ...noId];
+}
+
+function mergeClientComments(server: PinComment[], client: PinComment[]): PinComment[] {
+  const byId = new Map(server.map((c) => [c.id, c]));
+  const result = server.map((c) => ({ ...c }));
+  const idx = new Map(result.map((c, i) => [c.id, i]));
+  for (const c of client) {
+    if (!c || !c.id) continue;
+    const ex = byId.get(c.id);
+    if (!ex) {
+      // 새 요청: 고객 글만, 답변·확인 표시는 만들 수 없다
+      if (c.authorType !== 'client' || c.replyToId) continue;
+      result.push({ ...c, status: 'open' });
+      continue;
+    }
+    if (ex.authorType !== 'client' || ex.status === 'resolved' || ex.deleted) continue;
+    const i = idx.get(c.id)!;
+    result[i] = {
+      ...ex,
+      content: typeof c.content === 'string' ? c.content : ex.content,
+      deleted: c.deleted ? true : ex.deleted,
+      updatedAt: c.updatedAt || ex.updatedAt,
+    };
+  }
+  return result;
 }
 
 /**
@@ -20,8 +45,9 @@ export function mergeClientChanges(existing: Project, incoming: Project): Projec
   // 선택은 취소(삭제)도 가능해야 하므로 클라이언트 값으로 교체
   if (Array.isArray(incoming.selections)) next.selections = incoming.selections;
 
-  // 댓글·수정요청·활동로그는 id 기준 합집합 (클라이언트 값이 우선)
-  if (Array.isArray(incoming.comments)) next.comments = unionById(existing.comments, incoming.comments);
+  // 수정 요청: 고객은 새 요청을 더하고, 디자이너가 확인하기 전의 자기 요청만 고치거나 지울 수 있다
+  if (Array.isArray(incoming.comments)) next.comments = mergeClientComments(existing.comments || [], incoming.comments);
+  // 수정요청·활동로그는 id 기준 합집합 (클라이언트 값이 우선)
   if (Array.isArray(incoming.revisionRequests)) {
     next.revisionRequests = unionById(existing.revisionRequests, incoming.revisionRequests);
   }

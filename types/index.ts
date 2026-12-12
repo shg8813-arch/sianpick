@@ -138,6 +138,9 @@ export interface PinComment {
   positionY?: number; // 0 - 100%
   status: 'open' | 'resolved';
   createdAt: string;
+  updatedAt?: string; // 고객이 확인 전에 고친 시각
+  deleted?: boolean; // 고객이 확인 전에 지움 (횟수에서 빠진다)
+  replyToId?: string; // 디자이너 답변이면 답한 수정 요청의 id
 }
 
 export interface Concept {

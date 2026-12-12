@@ -60,6 +60,7 @@ interface ClientDesignItemViewProps {
     authorName: string;
     authorType: 'designer' | 'client';
   }) => Promise<void>;
+  onUpdateComment?: (commentId: string, updates: { content?: string; deleted?: boolean }) => Promise<void>;
 }
 
 /** 시안 카드 한 장 (1차 시안·수정안 공통). 이미지를 누르면 크게 보인다 */
@@ -171,6 +172,7 @@ function DraftTrack({
   onSelectVersion,
   onOpenViewer,
   onAddComment,
+  onUpdateComment,
 }: {
   item: DesignItem;
   chosen: Concept;
@@ -186,6 +188,7 @@ function DraftTrack({
   onSelectVersion: (itemId: string, versionId: string) => Promise<void> | void;
   onOpenViewer: (req: ViewerRequest) => void;
   onAddComment: ClientDesignItemViewProps['onAddComment'];
+  onUpdateComment?: ClientDesignItemViewProps['onUpdateComment'];
 }) {
   const [busyId, setBusyId] = useState<string | null>(null);
   // 이미 고른 차수를 다시 열어 다른 안으로 바꾸는 중
@@ -435,6 +438,7 @@ function DraftTrack({
           tokensRemaining={remainingTokens}
           tokensTotal={tokensTotal}
           onAddComment={onAddComment}
+          onUpdateComment={onUpdateComment}
         />
       )}
     </div>
@@ -459,6 +463,7 @@ export function ClientDesignItemView({
   onUnselectConcept,
   onOpenReferences,
   onAddComment,
+  onUpdateComment,
 }: ClientDesignItemViewProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -596,6 +601,7 @@ export function ClientDesignItemView({
                     onSelectVersion={onSelectVersion}
                     onOpenViewer={onOpenViewer}
                     onAddComment={onAddComment}
+                    onUpdateComment={onUpdateComment}
                   />
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-6">
@@ -632,6 +638,7 @@ export function ClientDesignItemView({
               tokensRemaining={remainingTokens}
               tokensTotal={tokensTotal}
               onAddComment={onAddComment}
+              onUpdateComment={onUpdateComment}
             />
           )}
         </div>
@@ -693,6 +700,7 @@ export function ClientDesignItemView({
               onSelectVersion={onSelectVersion}
               onOpenViewer={onOpenViewer}
               onAddComment={onAddComment}
+              onUpdateComment={onUpdateComment}
             />
           ))}
           {/* 여러 개 골랐으면 수정 요청은 항목에 한 번만 */}
@@ -704,6 +712,7 @@ export function ClientDesignItemView({
               tokensRemaining={remainingTokens}
               tokensTotal={tokensTotal}
               onAddComment={onAddComment}
+              onUpdateComment={onUpdateComment}
             />
           )}
           </div>
