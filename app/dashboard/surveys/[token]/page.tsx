@@ -6,7 +6,7 @@ import { ArrowLeft, Copy } from 'lucide-react';
 import { toast } from 'sonner';
 import { Navbar } from '@/components/shared/navbar';
 import type { NamingSurvey } from '@/types';
-import { NAMING_QUESTIONS, answerText, answersToText } from '@/lib/survey/naming-questions';
+import { answerText, answersToText, questionsFor } from '@/lib/survey/naming-questions';
 import { formatDateTimeKR } from '@/lib/utils/format';
 
 export default function SurveyAnswersPage({ params }: { params: { token: string } }) {
@@ -70,7 +70,7 @@ export default function SurveyAnswersPage({ params }: { params: { token: string 
 
             {survey.answers && (
               <dl className="mt-6 border-t border-zinc-200">
-                {NAMING_QUESTIONS.map((q) => {
+                {questionsFor(survey.answers).map((q) => {
                   const text = answerText(survey.answers![q.id]);
                   return (
                     <div key={q.id} className="py-4 border-b border-zinc-100 grid sm:grid-cols-[9rem_1fr] gap-1 sm:gap-4">

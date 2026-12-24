@@ -6,13 +6,15 @@ import { toast } from 'sonner';
 import type { NamingSurvey, StudioProfile, SurveyAnswer, SurveyAnswers } from '@/types';
 import {
   MAX_TEXT_LENGTH,
-  NAMING_QUESTIONS,
+  QUESTION_COUNT,
   answerText,
+  cleanAnswers,
   firstMissing,
   isAnswered,
+  questionsFor,
 } from '@/lib/survey/naming-questions';
 
-const TOTAL = NAMING_QUESTIONS.length;
+const TOTAL = QUESTION_COUNT;
 /** 0 = 시작, 1~TOTAL = 질문, TOTAL+1 = 확인 */
 const REVIEW = TOTAL + 1;
 
@@ -101,7 +103,11 @@ export function NamingSurveyForm({ token }: { token: string }) {
   }, [step, done, survey]);
 
   const setAnswer = (id: string, a: SurveyAnswer) => {
-    const next = { ...answers, [id]: a };
+    let next: SurveyAnswers = { ...answers, [id]: a };
+    // 업종을 바꾸면 새 질문지에 없는 답은 지운다
+    if (id === 'industry' && a.choices?.[0] !== answers.industry?.choices?.[0]) {
+      next = { ...cleanAnswers(next), industry: a };
+    }
     setAnswers(next);
     try {
       localStorage.setItem(draftKey(token), JSON.stringify(next));
@@ -145,7 +151,8 @@ export function NamingSurveyForm({ token }: { token: string }) {
     );
   }
 
-  const q = step >= 1 && step <= TOTAL ? NAMING_QUESTIONS[step - 1] : null;
+  const questions = questionsFor(answers);
+  const q = step >= 1 && step <= TOTAL ? questions[step - 1] : null;
   const answer = q ? answers[q.id] || {} : {};
   const logoHeight = studio?.logoHeight || 36;
   const heading = 'text-[26px] sm:text-[32px] font-bold leading-[1.3] tracking-[-0.03em] text-zinc-900 outline-none [word-break:keep-all]';
@@ -220,9 +227,10 @@ export function NamingSurveyForm({ token }: { token: string }) {
                         disabled={full}
                         aria-describedby={q.hint ? 'hint' : undefined}
                         onChange={() =>
-                          setAnswer(q.id, {
+                          // 하나만 고르는 질문은 보기와 직접 적기 중 하나만 남는다
+                          setAnswer(q.id, !multi ? { choices: [o.value] } : {
                             ...answer,
-                            choices: !multi ? [o.value] : checked ? picked.filter((v) => v !== o.value) : [...picked, o.value],
+                            choices: checked ? picked.filter((v) => v !== o.value) : [...picked, o.value],
                           })
                         }
                       />
@@ -237,19 +245,34 @@ export function NamingSurveyForm({ token }: { token: string }) {
               </div>
             )}
 
+            {q.examples && (
+              <div id="examples" className="mt-8">
+                <p className="text-sm text-zinc-500">예시 답변</p>
+                <ul className="mt-2 space-y-2">
+                  {q.examples.map((ex) => (
+                    <li key={ex} className="px-4 py-3 bg-zinc-50 text-[15px] leading-relaxed text-zinc-700">{ex}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             {q.text && (
-              <div className={q.options ? 'mt-6' : 'mt-8'}>
+              <div className={q.examples ? 'mt-4' : 'mt-6'}>
                 {q.text.label && (
                   <label htmlFor="text" className="block text-sm text-zinc-600 mb-2">{q.text.label}</label>
                 )}
                 <textarea
                   id="text"
                   aria-label={q.text.label ? undefined : q.title}
+                  aria-describedby={q.examples ? 'examples' : undefined}
                   value={answer.text || ''}
                   maxLength={MAX_TEXT_LENGTH}
-                  rows={q.options ? 1 : 5}
-                  onChange={(e) => setAnswer(q.id, { ...answer, text: e.target.value })}
-                  placeholder={q.text.placeholder}
+                  rows={q.options ? 1 : 4}
+                  onChange={(e) => {
+                    const text = e.target.value;
+                    setAnswer(q.id, q.options && (q.max || 1) === 1 && text.trim() ? { text } : { ...answer, text });
+                  }}
+                  placeholder={q.text.placeholder || (q.examples ? '여기에 적어 주세요' : undefined)}
                   className="block w-full px-4 py-3.5 text-base leading-relaxed border border-zinc-200 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900 resize-none"
                 />
               </div>
@@ -260,7 +283,7 @@ export function NamingSurveyForm({ token }: { token: string }) {
             <h1 ref={headingRef} tabIndex={-1} className={heading}>이대로 보낼까요?</h1>
             <p className="mt-3 text-base text-zinc-600 leading-relaxed">고치고 싶은 답변은 눌러서 바꿀 수 있어요</p>
             <ul className="mt-8 border-t border-zinc-200">
-              {NAMING_QUESTIONS.map((item, i) => (
+              {questions.map((item, i) => (
                 <li key={item.id} className="border-b border-zinc-200">
                   <button
                     type="button"
@@ -287,7 +310,7 @@ export function NamingSurveyForm({ token }: { token: string }) {
               이름을 짓기 전에 몇 가지 여쭤볼게요
             </h1>
             <p className="mt-5 text-base text-zinc-600 leading-relaxed">
-              질문은 {TOTAL}개예요. 정답은 없으니 떠오르는 대로 답해 주세요.
+              질문은 {TOTAL}개예요. 업종에 맞는 예시 답변을 보면서 편하게 적어 주세요.
               <br />
               중간에 닫아도 이 기기에서 다시 열면 이어서 쓸 수 있어요.
             </p>
@@ -322,8 +345,10 @@ export function NamingSurveyForm({ token }: { token: string }) {
                 type="button"
                 disabled={!!q?.required && !isAnswered(answer)}
                 onClick={() => {
-                  setEditing(false);
-                  go(editing ? REVIEW : step + 1);
+                  // 업종을 바꿔 새로 생긴 필수 질문이 있으면 그것부터 답하고 확인 화면으로 간다
+                  const missing = editing ? firstMissing(answers) : -1;
+                  setEditing(missing >= 0);
+                  go(missing >= 0 ? missing + 1 : editing ? REVIEW : step + 1);
                 }}
                 className={primaryBtn}
               >
