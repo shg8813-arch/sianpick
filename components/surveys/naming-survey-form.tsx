@@ -12,6 +12,7 @@ import {
   firstMissing,
   isAnswered,
   questionsFor,
+  scaleValues,
 } from '@/lib/survey/naming-questions';
 
 const TOTAL = QUESTION_COUNT;
@@ -200,6 +201,53 @@ export function NamingSurveyForm({ token }: { token: string }) {
               </h1>
             </legend>
             {q.hint && <p id="hint" className="mt-3 text-base text-zinc-600 leading-relaxed">{q.hint}</p>}
+
+            {q.scales && (
+              <div className="mt-8 space-y-7">
+                {q.scales.map((pair) => {
+                  const values = scaleValues(pair);
+                  const picked = answer.choices || [];
+                  return (
+                    <div key={pair[0]} role="radiogroup" aria-label={`${pair[0]}, ${pair[1]}`}>
+                      <div className="flex justify-between text-base font-medium">
+                        <span>{pair[0]}</span>
+                        <span>{pair[1]}</span>
+                      </div>
+                      <div className="relative mt-1 flex justify-between">
+                        <span aria-hidden className="absolute inset-x-3 top-1/2 h-px bg-zinc-300" />
+                        {values.map((v, i) => {
+                          const checked = picked.includes(v);
+                          return (
+                            <label
+                              key={v}
+                              className={`relative h-11 w-11 flex items-center cursor-pointer ${
+                                i === 0 ? 'justify-start' : i === values.length - 1 ? 'justify-end' : 'justify-center'
+                              }`}
+                            >
+                              <input
+                                type="radio"
+                                name={`${q.id}-${pair[0]}`}
+                                aria-label={v}
+                                checked={checked}
+                                onChange={() =>
+                                  setAnswer(q.id, { choices: [...picked.filter((x) => !values.includes(x)), v] })
+                                }
+                                className="peer sr-only"
+                              />
+                              <span
+                                className={`h-6 w-6 rounded-full border transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-zinc-900 ${
+                                  checked ? 'bg-zinc-900 border-zinc-900' : 'bg-white border-zinc-400 hover:border-zinc-900'
+                                }`}
+                              />
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
 
             {q.options && (
               <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-2">
