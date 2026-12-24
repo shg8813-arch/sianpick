@@ -305,3 +305,22 @@ export interface Project {
   selections?: Selection[];
   activityLogs?: ActivityLog[];
 }
+
+export interface SurveyAnswer {
+  choices?: string[];
+  text?: string;
+}
+
+/** 문항 id → 답변 */
+export type SurveyAnswers = Record<string, SurveyAnswer>;
+
+/** 고객에게 링크로 보내는 네이밍 설문지 */
+export interface NamingSurvey {
+  /** 공유 링크 주소이자 저장 키 (추측할 수 없는 임의 문자열) */
+  token: string;
+  ownerId: string;
+  clientName: string;
+  answers?: SurveyAnswers;
+  createdAt: string;
+  submittedAt?: string;
+}
