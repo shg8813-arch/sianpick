@@ -1,7 +1,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { Project, Company, StudioProfile } from '@/types';
+import { Project, Company, StudioProfile, NamingSurvey } from '@/types';
 import { externalizeDataUrls } from '@/lib/server/uploads';
 
 export interface ServerUserAccount {
@@ -453,6 +453,45 @@ export async function isServerProjectDeleted(id: string): Promise<boolean> {
     return !!row?.__deleted;
   }
   return (await getDeletedFileMarks()).some((m) => m.id === id);
+}
+
+// Naming Surveys (설문 하나 = 문서 하나. 프로젝트 저장·동기화와 서로 덮어쓰지 않도록 따로 둔다)
+const SURVEY_TOKEN_RE = /^[a-f0-9]{32}$/;
+const surveyKey = (token: string) => `surveys/${token}.json`;
+
+export async function getServerSurvey(token: string): Promise<NamingSurvey | null> {
+  if (!SURVEY_TOKEN_RE.test(token)) return null;
+  const survey = await readJsonFile<NamingSurvey | null>(surveyKey(token), null);
+  return survey && survey.token === token ? survey : null;
+}
+
+export async function getServerSurveysFor(ownerId: string): Promise<NamingSurvey[]> {
+  let all: (NamingSurvey | null)[];
+  if (getDb()) {
+    all = await dbListByPrefix<NamingSurvey>('surveys/');
+  } else {
+    const files = await fs.readdir(path.join(WRITABLE_DATA_DIR, 'surveys')).catch(() => [] as string[]);
+    all = await Promise.all(files.filter((f) => f.endsWith('.json')).map((f) => getServerSurvey(f.slice(0, -5))));
+  }
+  return all
+    .filter((s): s is NamingSurvey => !!s && s.ownerId === ownerId)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function saveServerSurvey(survey: NamingSurvey): Promise<void> {
+  await initServerStorage();
+  await atomicWriteJson(surveyKey(survey.token), survey);
+}
+
+export async function deleteServerSurvey(token: string): Promise<void> {
+  if (!SURVEY_TOKEN_RE.test(token)) return;
+  const db = getDb();
+  if (db) {
+    const { error } = await db.from(DOC_TABLE).delete().eq('key', surveyKey(token));
+    if (error) throw new Error(`[Storage] DB delete failed (survey): ${error.message}`);
+    return;
+  }
+  await fs.unlink(path.join(WRITABLE_DATA_DIR, surveyKey(token))).catch(() => {});
 }
 
 // System Error & Activity Logs for Platform Admin

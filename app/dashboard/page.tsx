@@ -7,7 +7,8 @@ import { StatsCards } from '@/components/dashboard/stats-cards';
 import { ProjectCard } from '@/components/dashboard/project-card';
 import { CompanyFormModal } from '@/components/dashboard/company-form-modal';
 import { ConfirmationModal } from '@/components/shared/confirmation-modal';
-import { Project, Company, StudioProfile } from '@/types';
+import { Project, Company, StudioProfile, NamingSurvey } from '@/types';
+import { SurveyList } from '@/components/surveys/survey-list';
 import { getProjectRepository } from '@/lib/repositories';
 import { compressAndUpload } from '@/lib/utils/image-upload';
 import {
@@ -33,6 +34,7 @@ import {
   Check,
   Tag,
   RefreshCw,
+  ClipboardList,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { authService } from '@/lib/auth/auth-service';
@@ -41,9 +43,10 @@ import { UserFeedback, UserProfile } from '@/types';
 import { FeedbackModal } from '@/components/feedback/feedback-modal';
 
 export default function DashboardPage() {
-  const [viewMode, setViewMode] = useState<'projects' | 'companies' | 'studio' | 'feedback'>('projects');
+  const [viewMode, setViewMode] = useState<'projects' | 'companies' | 'surveys' | 'studio' | 'feedback'>('projects');
   const [projects, setProjects] = useState<Project[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
+  const [surveys, setSurveys] = useState<NamingSurvey[]>([]);
   const [feedbacks, setFeedbacks] = useState<UserFeedback[]>([]);
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
   const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState(false);
@@ -111,6 +114,17 @@ export default function DashboardPage() {
     }
   };
 
+  const loadSurveys = async () => {
+    try {
+      const res = await fetch('/api/surveys', { cache: 'no-store' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setSurveys(data.surveys);
+    } catch {
+      toast.error('설문지 목록을 불러오지 못했습니다. 새로고침해 주세요.');
+    }
+  };
+
   const handleManualRecover = async () => {
     try {
       setIsRecovering(true);
@@ -154,9 +168,12 @@ export default function DashboardPage() {
       const params = new URLSearchParams(window.location.search);
       if (params.get('tab') === 'studio') {
         setViewMode('studio');
+      } else if (params.get('tab') === 'surveys') {
+        setViewMode('surveys');
       }
     }
     loadData();
+    loadSurveys();
   }, []);
 
   // Save Studio Profile & Logo
@@ -371,6 +388,19 @@ export default function DashboardPage() {
 
           <button
             type="button"
+            onClick={() => setViewMode('surveys')}
+            className={`px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap transition-all flex items-center gap-2 ${
+              viewMode === 'surveys'
+                ? 'bg-zinc-200 text-zinc-900 shadow-sm font-bold border border-zinc-300'
+                : 'text-zinc-600 hover:text-zinc-900 hover:bg-white'
+            }`}
+          >
+            <ClipboardList className="w-4 h-4" />
+            <span>네이밍 설문지 ({surveys.length})</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setViewMode('studio')}
             className={`px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap transition-all flex items-center gap-2 ${
               viewMode === 'studio'
@@ -397,10 +427,10 @@ export default function DashboardPage() {
         </div>
 
         {/* Stats Metrics (Only on Projects and Companies view) */}
-        {viewMode !== 'studio' && viewMode !== 'feedback' && <StatsCards projects={projects} />}
+        {(viewMode === 'projects' || viewMode === 'companies') && <StatsCards projects={projects} />}
 
         {/* Search & Filter Bar (Only on Projects and Companies view) */}
-        {viewMode !== 'studio' && viewMode !== 'feedback' && (
+        {(viewMode === 'projects' || viewMode === 'companies') && (
           <div className="bg-white p-4 shadow-[0_2px_14px_rgba(0,0,0,0.03)] flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="relative w-full md:w-80">
               <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -594,6 +624,8 @@ export default function DashboardPage() {
               </div>
             )}
           </div>
+        ) : viewMode === 'surveys' ? (
+          <SurveyList surveys={surveys} companies={companies} onChange={loadSurveys} />
         ) : (
           /* Studio & Provider Settings View */
           <div className="bg-white p-6 sm:p-10 shadow-[0_12px_45px_rgba(0,0,0,0.035)] max-w-4xl mx-auto space-y-8">
