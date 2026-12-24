@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { deleteServerSurvey, getServerSurvey } from '@/lib/server/storage';
+import { deleteServerSurvey, getServerSurvey, getServerSurveyNames } from '@/lib/server/storage';
 import { requireSession } from '@/lib/server/security';
 import { canAccess } from '@/lib/server/access';
 
@@ -15,7 +15,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
   try {
     const survey = await getServerSurvey(params.token);
     if (!survey || !canAccess(guard, survey.ownerId)) return notFound();
-    return NextResponse.json({ success: true, survey });
+    return NextResponse.json({ success: true, survey, names: await getServerSurveyNames(params.token) });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }

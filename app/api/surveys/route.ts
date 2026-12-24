@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { getServerSurveysFor, saveServerSurvey } from '@/lib/server/storage';
+import { getNameClaims, getServerSurveysFor, saveServerSurvey } from '@/lib/server/storage';
+import { lowStock } from '@/lib/server/naming-names';
 import { requireSession } from '@/lib/server/security';
 import { NamingSurvey } from '@/types';
 
@@ -11,7 +12,8 @@ export async function GET(req: NextRequest) {
   const guard = requireSession(req);
   if (guard instanceof NextResponse) return guard;
   try {
-    return NextResponse.json({ success: true, surveys: await getServerSurveysFor(guard.uid) });
+    const [surveys, claims] = await Promise.all([getServerSurveysFor(guard.uid), getNameClaims()]);
+    return NextResponse.json({ success: true, surveys, lowNames: lowStock(claims.map((c) => c.name)) });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }

@@ -1,7 +1,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { Project, Company, StudioProfile, NamingSurvey } from '@/types';
+import { Project, Company, StudioProfile, NamingSurvey, SurveyNames } from '@/types';
 import { externalizeDataUrls } from '@/lib/server/uploads';
 
 export interface ServerUserAccount {
@@ -483,15 +483,65 @@ export async function saveServerSurvey(survey: NamingSurvey): Promise<void> {
   await atomicWriteJson(surveyKey(survey.token), survey);
 }
 
+const surveyNamesKey = (token: string) => `survey-names/${token}.json`;
+
+export async function getServerSurveyNames(token: string): Promise<SurveyNames | null> {
+  if (!SURVEY_TOKEN_RE.test(token)) return null;
+  return readJsonFile<SurveyNames | null>(surveyNamesKey(token), null);
+}
+
+export async function saveServerSurveyNames(names: SurveyNames): Promise<void> {
+  await initServerStorage();
+  await atomicWriteJson(surveyNamesKey(names.token), names);
+}
+
 export async function deleteServerSurvey(token: string): Promise<void> {
   if (!SURVEY_TOKEN_RE.test(token)) return;
+  // 이미 보여준 이름 표시(name-claims)는 다음 고객에게 다시 나오지 않도록 남긴다
   const db = getDb();
   if (db) {
-    const { error } = await db.from(DOC_TABLE).delete().eq('key', surveyKey(token));
+    const { error } = await db.from(DOC_TABLE).delete().in('key', [surveyKey(token), surveyNamesKey(token)]);
     if (error) throw new Error(`[Storage] DB delete failed (survey): ${error.message}`);
     return;
   }
   await fs.unlink(path.join(WRITABLE_DATA_DIR, surveyKey(token))).catch(() => {});
+  await fs.unlink(path.join(WRITABLE_DATA_DIR, surveyNamesKey(token))).catch(() => {});
+}
+
+/** 추천 이름 하나를 어느 설문에 보여줬는지 적은 표시 */
+export interface NameClaim {
+  name: string;
+  token: string;
+}
+
+const NAME_CLAIMS = 'name-claims';
+
+export async function getNameClaims(): Promise<NameClaim[]> {
+  if (getDb()) return dbListByPrefix<NameClaim>(`${NAME_CLAIMS}/`);
+  const files = await fs.readdir(path.join(WRITABLE_DATA_DIR, NAME_CLAIMS)).catch(() => [] as string[]);
+  const all = await Promise.all(files.map((f) => readJsonFile<NameClaim | null>(`${NAME_CLAIMS}/${f}`, null)));
+  return all.filter((c): c is NameClaim => !!c);
+}
+
+/** 이름을 이 설문의 것으로 찜한다. 먼저 찜한 설문만 성공하므로 두 고객이 동시에 보내도 겹치지 않는다 */
+export async function claimName(claim: NameClaim): Promise<boolean> {
+  const key = `${NAME_CLAIMS}/${claim.name}.json`;
+  const db = getDb();
+  if (db) {
+    const { error } = await db.from(DOC_TABLE).insert({ key, value: claim, updated_at: new Date().toISOString() });
+    if (!error) return true;
+    // 23505: 같은 key 가 이미 있음
+    if (error.code !== '23505') throw new Error(`[Storage] DB write failed (${key}): ${error.message}`);
+  } else {
+    await ensureDir(path.join(WRITABLE_DATA_DIR, NAME_CLAIMS));
+    try {
+      await fs.writeFile(path.join(WRITABLE_DATA_DIR, key), JSON.stringify(claim), { encoding: 'utf-8', flag: 'wx' });
+      return true;
+    } catch (e: any) {
+      if (e?.code !== 'EEXIST') throw e;
+    }
+  }
+  return false;
 }
 
 // System Error & Activity Logs for Platform Admin

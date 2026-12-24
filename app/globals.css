@@ -50,3 +50,24 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #A1A1AA;
 }
+
+/* 고객 설문: 이름표 캐릭터가 눈을 깜빡이고, 질문이 살짝 떠오른다 */
+.buddy-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .buddy-eyes {
+    animation: buddy-blink 4s infinite;
+  }
+  .survey-rise {
+    animation: survey-rise 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+@keyframes buddy-blink {
+  0%, 94%, 100% { transform: scaleY(1); }
+  97% { transform: scaleY(0.1); }
+}
+@keyframes survey-rise {
+  from { opacity: 0; transform: translateY(12px); }
+}
