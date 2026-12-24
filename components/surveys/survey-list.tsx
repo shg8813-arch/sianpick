@@ -12,6 +12,8 @@ import { formatDateKR } from '@/lib/utils/format';
 interface Props {
   surveys: NamingSurvey[];
   companies: Company[];
+  /** 추천 이름이 얼마 남지 않은 업종 */
+  lowNames: { label: string; left: number }[];
   onChange: () => Promise<void>;
 }
 
@@ -24,7 +26,7 @@ async function copyLink(s: NamingSurvey, done: string) {
   }
 }
 
-export function SurveyList({ surveys, companies, onChange }: Props) {
+export function SurveyList({ surveys, companies, lowNames, onChange }: Props) {
   const [name, setName] = useState('');
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<NamingSurvey | null>(null);
@@ -84,6 +86,12 @@ export function SurveyList({ surveys, companies, onChange }: Props) {
           설문지 만들기
         </button>
       </form>
+
+      {lowNames.length > 0 && (
+        <p className="px-4 py-3 border-b border-zinc-100 text-xs text-zinc-600 leading-relaxed [word-break:keep-all]">
+          추천 이름을 채울 때가 됐습니다. 남은 이름: {lowNames.map((x) => `${x.label} ${x.left}개`).join(', ')}
+        </p>
+      )}
 
       {surveys.length === 0 ? (
         <p className="px-4 py-16 text-center text-sm text-zinc-500 [word-break:keep-all]">

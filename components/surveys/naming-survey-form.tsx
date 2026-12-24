@@ -356,7 +356,7 @@ export function NamingSurveyForm({ token }: { token: string }) {
               ))}
             </ul>
             <p className="mt-5 text-sm text-zinc-500 leading-relaxed">
-              보내면 답변을 바탕으로 AI가 이름을 추천해요. 성함은 AI에 전달하지 않아요.
+              보내면 답변에 어울리는 AI 추천 이름을 바로 보여드려요.
             </p>
           </div>
         ) : (

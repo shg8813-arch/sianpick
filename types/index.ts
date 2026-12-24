@@ -335,17 +335,11 @@ export interface SuggestedName {
   reason: string;
 }
 
-/** 설문 하나에 딸린 AI 추천 이름. 고객이 답변을 다시 보내도 서로 덮어쓰지 않도록 설문과 따로 저장한다 */
+/** 설문 하나에 딸린 추천 이름. 고객이 답변을 다시 보내도 서로 덮어쓰지 않도록 설문과 따로 저장한다 */
 export interface SurveyNames {
   token: string;
   ownerId: string;
-  /** making: 짓는 중, ready: 완성, failed: 다시 시도 가능, off: AI 연결이나 결제가 안 됨 */
-  status: 'making' | 'ready' | 'failed' | 'off';
   names: SuggestedName[];
-  /** 어떤 답변으로 지었는지 알아보는 값 */
+  /** 어떤 답변으로 골랐는지 알아보는 값 */
   answersHash: string;
-  /** AI를 부른 시각들. 횟수 제한에 쓴다 */
-  calls: string[];
-  /** 지금까지 이 고객에게 제안한 이름 전부 */
-  proposed: string[];
 }

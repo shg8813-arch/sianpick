@@ -47,6 +47,7 @@ export default function DashboardPage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [surveys, setSurveys] = useState<NamingSurvey[]>([]);
+  const [lowNames, setLowNames] = useState<{ label: string; left: number }[]>([]);
   const [feedbacks, setFeedbacks] = useState<UserFeedback[]>([]);
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
   const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState(false);
@@ -120,6 +121,7 @@ export default function DashboardPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       setSurveys(data.surveys);
+      setLowNames(data.lowNames);
     } catch {
       toast.error('설문지 목록을 불러오지 못했습니다. 새로고침해 주세요.');
     }
@@ -625,7 +627,7 @@ export default function DashboardPage() {
             )}
           </div>
         ) : viewMode === 'surveys' ? (
-          <SurveyList surveys={surveys} companies={companies} onChange={loadSurveys} />
+          <SurveyList surveys={surveys} companies={companies} lowNames={lowNames} onChange={loadSurveys} />
         ) : (
           /* Studio & Provider Settings View */
           <div className="bg-white p-6 sm:p-10 shadow-[0_12px_45px_rgba(0,0,0,0.035)] max-w-4xl mx-auto space-y-8">

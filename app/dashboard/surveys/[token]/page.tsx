@@ -72,12 +72,6 @@ export default function SurveyAnswersPage({ params }: { params: { token: string 
               )}
             </div>
 
-            {names?.status === 'off' && (
-              <p className="mt-6 px-4 py-3 bg-zinc-50 text-sm text-zinc-600 leading-relaxed [word-break:keep-all]">
-                AI 추천 이름을 짓지 못했습니다. Vercel의 AI Gateway 크레딧을 확인해 주세요. 고객 화면에는 이름 부분만 보이지 않습니다.
-              </p>
-            )}
-
             {survey.answers && (
               <details className="mt-6 bg-zinc-50">
                 <summary className="px-4 py-3 text-sm font-semibold text-zinc-700 cursor-pointer hover:text-zinc-900">
