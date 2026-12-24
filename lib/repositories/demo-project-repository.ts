@@ -963,13 +963,20 @@ export class DemoProjectRepository implements IProjectRepository {
     const cIdx = project.concepts.findIndex((c) => c.id === conceptId);
     if (cIdx === -1) throw new Error('시안을 찾을 수 없습니다.');
 
-    project.concepts[cIdx] = {
+    const next: Concept = {
       ...project.concepts[cIdx],
       ...updates,
       updatedAt: new Date().toISOString(),
     };
+    // 화면은 1차 버전의 이미지를 보여 주므로(originalImage), 시안 이미지를 바꾸면 1차 버전도 함께 바꾼다.
+    // 2차 이후 수정안의 이미지는 건드리지 않는다.
+    if (updates.thumbnailUrl && next.versions) {
+      const imageUrl = updates.thumbnailUrl;
+      next.versions = next.versions.map((v) => ((v.versionNumber || 1) <= 1 ? { ...v, imageUrl } : v));
+    }
+    project.concepts[cIdx] = next;
     this.saveStorage(projects);
-    return project.concepts[cIdx];
+    return next;
   }
 
   async deleteConcept(projectId: string, conceptId: string): Promise<void> {
