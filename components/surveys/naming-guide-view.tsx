@@ -3,18 +3,18 @@ import type { SurveyAnswers } from '@/types';
 import { buildNamingGuide } from '@/lib/survey/naming-guide';
 import { buildNamingInsight } from '@/lib/survey/naming-insight';
 
-const title = 'text-lg font-bold tracking-[-0.02em] text-zinc-900';
+const title = 'text-xl font-bold tracking-[-0.02em] text-zinc-900';
 
 function Predictions({ heading, items }: { heading: string; items: { text: string; because: string[] }[] }) {
   if (!items.length) return null;
   return (
     <section>
       <h2 className={title}>{heading}</h2>
-      <ul className="mt-4 space-y-5">
+      <ul className="mt-4 space-y-2.5">
         {items.map((x) => {
           const [lead, ...rest] = x.text.split('. ');
           return (
-            <li key={x.text}>
+            <li key={x.text} className="px-5 py-4 rounded-2xl bg-[#F5F6F8]">
               <p className="text-base font-semibold leading-relaxed text-zinc-900">{lead}</p>
               <p className="text-base leading-relaxed text-zinc-700">{rest.join('. ')}</p>
               <p className="mt-1 text-sm leading-relaxed text-zinc-500">고른 답변: {x.because.join(', ')}</p>
@@ -39,9 +39,9 @@ export function NamingGuideView({ answers, names }: { answers: SurveyAnswers; na
 
       <section>
         <h2 className={title}>이런 방향으로 지어요</h2>
-        <dl className="mt-4 border-t border-zinc-200">
+        <dl className="mt-4 px-5 py-2 rounded-2xl bg-[#F5F6F8] divide-y divide-zinc-200/80">
           {direction.map((d) => (
-            <div key={d.label} className="py-4 border-b border-zinc-200 grid sm:grid-cols-[7rem_1fr] gap-1 sm:gap-4">
+            <div key={d.label} className="py-4 grid sm:grid-cols-[7rem_1fr] gap-1 sm:gap-4">
               <dt className="text-sm text-zinc-500 leading-6">{d.label}</dt>
               <dd className="space-y-1 text-base leading-relaxed text-zinc-900 whitespace-pre-wrap [overflow-wrap:anywhere]">
                 {d.lines.map((line) => (
@@ -75,7 +75,7 @@ export function NamingGuideView({ answers, names }: { answers: SurveyAnswers; na
           <h2 className={title}>미리 알아 두면 좋아요</h2>
           <ul className="mt-4 space-y-2">
             {notes.map((n) => (
-              <li key={n} className="px-4 py-3 bg-zinc-50 text-[15px] leading-relaxed text-zinc-700">{n}</li>
+              <li key={n} className="px-5 py-4 rounded-2xl bg-[#F5F6F8] text-[15px] leading-relaxed text-zinc-700">{n}</li>
             ))}
           </ul>
         </section>

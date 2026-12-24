@@ -9,18 +9,18 @@ type ShownName = Omit<SuggestedName, 'core'>;
 export function SuggestedNamesView({ names, children }: { names?: ShownName[]; children?: React.ReactNode }) {
   return (
     <section>
-      <h2 className="text-lg font-bold tracking-[-0.02em] text-zinc-900">AI 추천 제안 이름</h2>
+      <h2 className="text-xl font-bold tracking-[-0.02em] text-zinc-900">AI 추천 제안 이름</h2>
       <p className="mt-2 text-sm text-zinc-600 leading-relaxed">
         어떤 이름이 나올지 짐작해 보는 용도예요. 마음에 들면 그대로 쓸 수도 있고, 디자이너와 만나 다시 정할 수도 있어요.
       </p>
       {names && (
         <>
-          <ol className="mt-5 border-t border-zinc-900">
+          <ol className="mt-5 space-y-2.5">
             {names.map((n) => (
-              <li key={n.name} className="py-5 border-b border-zinc-200">
-                <p className="text-2xl font-bold tracking-[-0.03em] text-zinc-900 [overflow-wrap:anywhere]">{n.name}</p>
+              <li key={n.name} className="px-5 py-5 rounded-2xl bg-[#EEF3FF]">
+                <p className="text-[26px] font-bold tracking-[-0.03em] text-[#1F5AEB] [overflow-wrap:anywhere]">{n.name}</p>
                 <p className="mt-2 text-base leading-relaxed text-zinc-800">{n.meaning}</p>
-                <p className="mt-1 text-sm leading-relaxed text-zinc-500">{n.reason}</p>
+                <p className="mt-1 text-sm leading-relaxed text-zinc-600">{n.reason}</p>
               </li>
             ))}
           </ol>
@@ -61,8 +61,8 @@ export function ClientSuggestedNames({ token }: { token: string }) {
   return (
     <SuggestedNamesView names={state === 'ready' ? names : undefined}>
       <div role="status" className="text-base text-zinc-600 leading-relaxed">
-        {state === 'loading' && <p className="mt-5 px-4 py-6 bg-zinc-50">답변에 어울리는 이름을 고르고 있어요.</p>}
-        {state === 'failed' && <p className="mt-5 px-4 py-6 bg-zinc-50">이름을 불러오지 못했어요. 답변은 잘 전달됐어요.</p>}
+        {state === 'loading' && <p className="mt-5 px-5 py-6 rounded-2xl bg-[#F5F6F8]">답변에 어울리는 이름을 고르고 있어요.</p>}
+        {state === 'failed' && <p className="mt-5 px-5 py-6 rounded-2xl bg-[#F5F6F8]">이름을 불러오지 못했어요. 답변은 잘 전달됐어요.</p>}
       </div>
       {state === 'failed' && (
         <button type="button" onClick={() => setRound((r) => r + 1)} className="mt-1 py-2 text-sm text-zinc-500 hover:text-zinc-900 underline underline-offset-4">

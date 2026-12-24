@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import type { NamingSurvey, StudioProfile, SurveyAnswer, SurveyAnswers } from '@/types';
+import { NameTagBuddy } from '@/components/surveys/name-tag-buddy';
 import { NamingGuideView } from '@/components/surveys/naming-guide-view';
 import { ClientSuggestedNames } from '@/components/surveys/suggested-names';
 import {
@@ -40,7 +41,16 @@ function stepFromUrl(): number {
 }
 
 const primaryBtn =
-  'px-6 py-3.5 bg-zinc-900 hover:bg-zinc-800 text-white text-sm font-semibold transition-colors disabled:bg-zinc-200 disabled:text-zinc-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900';
+  'w-full h-14 rounded-2xl bg-[#2F6BFF] hover:bg-[#1F5AEB] text-white text-[17px] font-bold transition active:scale-[0.98] disabled:bg-zinc-100 disabled:text-zinc-500 disabled:active:scale-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2F6BFF]';
+
+/** 업종은 그림이 있으면 훨씬 빨리 찾는다. 다른 질문에는 넣지 않는다 */
+const INDUSTRY_EMOJI: Record<string, string> = {
+  '카페·베이커리': '☕️', '음식점·주점': '🍲', '뷰티·미용': '💇', '패션·잡화': '👕', '리빙·소품': '🪴', '식품·농산물': '🍎',
+  '숙박·여행': '🏡', '병원·운동': '💪', '교육·학원': '✏️', '웨딩·사진·행사': '📷', '앱·IT 서비스': '📱', '전문 서비스': '💼',
+};
+
+/** 가운데로 갈수록 작아지는 동그라미. 양쪽 끝일수록 그 느낌이 세다 */
+const DOT = ['h-9 w-9', 'h-7 w-7', 'h-5 w-5', 'h-7 w-7', 'h-9 w-9'];
 
 export function NamingSurveyForm({ token }: { token: string }) {
   const [survey, setSurvey] = useState<PublicSurvey | null>(null);
@@ -158,33 +168,49 @@ export function NamingSurveyForm({ token }: { token: string }) {
   const q = step >= 1 && step <= TOTAL ? questions[step - 1] : null;
   const answer = q ? answers[q.id] || {} : {};
   const logoHeight = studio?.logoHeight || 36;
-  const heading = 'text-[26px] sm:text-[32px] font-bold leading-[1.3] tracking-[-0.03em] text-zinc-900 outline-none [word-break:keep-all]';
+  const heading = 'text-[26px] sm:text-[30px] font-bold leading-[1.35] tracking-[-0.03em] text-zinc-900 outline-none [word-break:keep-all]';
 
   return (
     <div className="flex-1 flex flex-col bg-white">
-      <header className="max-w-2xl w-full mx-auto px-6 pt-6 flex items-center justify-between gap-4 min-h-[72px]">
-        {studio?.logoUrl ? (
+      <header className={`max-w-xl w-full mx-auto px-5 pt-3 pb-2 flex items-center gap-3 min-h-[64px] bg-white ${step > 0 && !done ? 'sticky top-0 z-10' : ''}`}>
+        {step > 0 && !done ? (
+          <button
+            type="button"
+            aria-label="이전"
+            onClick={() => {
+              setEditing(false);
+              go(editing ? REVIEW : step - 1);
+            }}
+            className="-ml-2 h-11 w-11 shrink-0 rounded-full flex items-center justify-center text-zinc-700 hover:bg-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2F6BFF]"
+          >
+            <ArrowLeft aria-hidden className="w-6 h-6" />
+          </button>
+        ) : studio?.logoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={studio.logoUrl} alt={studio.studioName} className="w-auto max-w-[220px] object-contain" style={{ height: logoHeight }} />
         ) : (
           <span className="text-sm font-bold text-zinc-900">{studio?.studioName}</span>
         )}
         {q && !done && (
-          <span className="text-sm text-zinc-500 tabular-nums">
-            {TOTAL}개 중 {step}번째
-          </span>
+          <>
+            <div role="progressbar" aria-label="진행" aria-valuemin={0} aria-valuemax={TOTAL} aria-valuenow={step} className="flex-1 h-2.5 rounded-full bg-zinc-100 overflow-hidden">
+              <div className="h-full rounded-full bg-[#2F6BFF] transition-[width] duration-500" style={{ width: `${(step / TOTAL) * 100}%` }} />
+            </div>
+            <span className="text-sm text-zinc-500 tabular-nums">{step}/{TOTAL}</span>
+          </>
         )}
       </header>
 
-      <main className="flex-1 max-w-2xl w-full mx-auto px-6 pt-12 sm:pt-20 pb-10 [word-break:keep-all] [text-wrap:pretty]">
+      <main className="flex-1 max-w-xl w-full mx-auto px-5 pt-6 sm:pt-10 pb-8 [word-break:keep-all] [text-wrap:pretty]">
         {done ? (
-          <div>
+          <div className="survey-rise">
+            <NameTagBuddy mood="happy" className="w-28 h-28 -ml-2 mb-3" />
             <h1 ref={headingRef} tabIndex={-1} className={heading}>답변을 잘 받았어요</h1>
-            <p className="mt-4 mb-12 text-base text-zinc-600 leading-relaxed">
+            <p className="mt-3 mb-10 text-base text-zinc-600 leading-relaxed">
               {survey.clientName}님이 고른 답변을 모아 예측해 봤어요. 디자이너가 답변을 자세히 읽고 이름을 제안하니, 실제와는 조금 다를 수 있어요.
             </p>
             <NamingGuideView answers={answers} names={<ClientSuggestedNames token={token} />} />
-            <div className="mt-12 pt-6 border-t border-zinc-200 text-base text-zinc-600 leading-relaxed">
+            <div className="mt-10 text-base text-zinc-600 leading-relaxed">
               <p>생각했던 방향과 다르다면 답변을 고쳐서 다시 보내 주세요.</p>
               <button
                 type="button"
@@ -199,17 +225,18 @@ export function NamingSurveyForm({ token }: { token: string }) {
             </div>
           </div>
         ) : q ? (
-          <fieldset key={q.id}>
+          <fieldset key={q.id} className="survey-rise">
             <legend className="w-full">
+              <NameTagBuddy mood="ask" className="w-14 h-14 -ml-1 mb-3" />
               <h1 ref={headingRef} tabIndex={-1} className={heading}>
                 {q.title}
                 {!q.required && <span className="ml-2 text-base font-normal tracking-normal text-zinc-500">(선택)</span>}
               </h1>
             </legend>
-            {q.hint && <p id="hint" className="mt-3 text-base text-zinc-600 leading-relaxed">{q.hint}</p>}
+            {q.hint && <p id="hint" className="mt-2 text-base text-zinc-500 leading-relaxed">{q.hint}</p>}
 
             {q.scales && (
-              <div className="mt-8 space-y-7">
+              <div className="mt-7 space-y-6">
                 {q.scales.map((pair) => {
                   const values = scaleValues(pair);
                   const picked = answer.choices || [];
@@ -220,7 +247,7 @@ export function NamingSurveyForm({ token }: { token: string }) {
                         <span>{pair[1]}</span>
                       </div>
                       <div className="relative mt-1 flex justify-between">
-                        <span aria-hidden className="absolute inset-x-3 top-1/2 h-px bg-zinc-300" />
+                        <span aria-hidden className="absolute inset-x-4 top-1/2 -translate-y-1/2 h-1 rounded-full bg-zinc-100" />
                         {values.map((v, i) => {
                           const checked = picked.includes(v);
                           return (
@@ -241,8 +268,8 @@ export function NamingSurveyForm({ token }: { token: string }) {
                                 className="peer sr-only"
                               />
                               <span
-                                className={`h-6 w-6 rounded-full border transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-zinc-900 ${
-                                  checked ? 'bg-zinc-900 border-zinc-900' : 'bg-white border-zinc-400 hover:border-zinc-900'
+                                className={`${DOT[i]} rounded-full border-2 transition peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#2F6BFF] ${
+                                  checked ? 'bg-[#2F6BFF] border-[#2F6BFF]' : 'bg-white border-zinc-300 hover:border-[#2F6BFF]'
                                 }`}
                               />
                             </label>
@@ -256,7 +283,7 @@ export function NamingSurveyForm({ token }: { token: string }) {
             )}
 
             {q.options && (
-              <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className={`mt-7 grid sm:grid-cols-2 gap-2.5 ${q.options.every((o) => !o.note && o.value.length <= 7) ? 'grid-cols-2' : 'grid-cols-1'}`}>
                 {q.options.map((o) => {
                   const multi = (q.max || 1) > 1;
                   const picked = answer.choices || [];
@@ -265,12 +292,12 @@ export function NamingSurveyForm({ token }: { token: string }) {
                   return (
                     <label
                       key={o.value}
-                      className={`flex items-center justify-between gap-3 px-4 py-3.5 border transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-zinc-900 ${
+                      className={`flex items-center justify-between gap-3 rounded-2xl px-5 py-4 border-2 transition active:scale-[0.98] has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#2F6BFF] ${
                         checked
-                          ? 'border-zinc-900 bg-zinc-50'
+                          ? 'border-[#2F6BFF] bg-[#EEF3FF] cursor-pointer'
                           : full
-                          ? 'border-zinc-100 text-zinc-400'
-                          : 'border-zinc-200 hover:border-zinc-400 cursor-pointer'
+                          ? 'border-transparent bg-zinc-50 text-zinc-400'
+                          : 'border-transparent bg-[#F5F6F8] hover:bg-[#ECEEF2] cursor-pointer'
                       }`}
                     >
                       <input
@@ -288,11 +315,14 @@ export function NamingSurveyForm({ token }: { token: string }) {
                           })
                         }
                       />
-                      <span>
-                        <span className="block text-base font-medium">{o.value}</span>
+                      {q.id === 'industry' && INDUSTRY_EMOJI[o.value] && (
+                        <span aria-hidden className="text-2xl leading-none">{INDUSTRY_EMOJI[o.value]}</span>
+                      )}
+                      <span className="flex-1">
+                        <span className="block text-base font-semibold">{o.value}</span>
                         {o.note && <span className={`block text-sm mt-0.5 ${full ? '' : 'text-zinc-500'}`}>{o.note}</span>}
                       </span>
-                      <Check aria-hidden className={`w-4 h-4 shrink-0 ${checked ? '' : 'invisible'}`} />
+                      <Check aria-hidden strokeWidth={3} className={`w-6 h-6 p-1 shrink-0 rounded-full bg-[#2F6BFF] text-white transition ${checked ? '' : 'scale-50 opacity-0'}`} />
                     </label>
                   );
                 })}
@@ -304,7 +334,7 @@ export function NamingSurveyForm({ token }: { token: string }) {
                 <p className="text-sm text-zinc-500">예시 답변</p>
                 <ul className="mt-2 space-y-2">
                   {q.examples.map((ex) => (
-                    <li key={ex} className="px-4 py-3 bg-zinc-50 text-[15px] leading-relaxed text-zinc-700">{ex}</li>
+                    <li key={ex} className="w-fit max-w-full px-4 py-3 rounded-2xl rounded-tl-md bg-[#EEF3FF] text-[15px] leading-relaxed text-zinc-700">{ex}</li>
                   ))}
                 </ul>
               </div>
@@ -327,25 +357,25 @@ export function NamingSurveyForm({ token }: { token: string }) {
                     setAnswer(q.id, q.options && (q.max || 1) === 1 && text.trim() ? { text } : { ...answer, text });
                   }}
                   placeholder={q.text.placeholder || (q.examples ? '여기에 적어 주세요' : undefined)}
-                  className="block w-full px-4 py-3.5 text-base leading-relaxed border border-zinc-200 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900 resize-none"
+                  className="block w-full px-5 py-4 rounded-2xl text-base leading-relaxed bg-[#F5F6F8] border-2 border-transparent placeholder:text-zinc-500 focus:outline-none focus:bg-white focus:border-[#2F6BFF] transition-colors resize-none"
                 />
               </div>
             )}
           </fieldset>
         ) : step === REVIEW ? (
-          <div>
+          <div className="survey-rise">
             <h1 ref={headingRef} tabIndex={-1} className={heading}>이대로 보낼까요?</h1>
             <p className="mt-3 text-base text-zinc-600 leading-relaxed">고치고 싶은 답변은 눌러서 바꿀 수 있어요</p>
-            <ul className="mt-8 border-t border-zinc-200">
+            <ul className="mt-7 space-y-2">
               {questions.map((item, i) => (
-                <li key={item.id} className="border-b border-zinc-200">
+                <li key={item.id}>
                   <button
                     type="button"
                     onClick={() => {
                       setEditing(true);
                       go(i + 1);
                     }}
-                    className="w-full text-left py-4 grid sm:grid-cols-[9rem_1fr] gap-1 sm:gap-4 hover:bg-zinc-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-zinc-900"
+                    className="w-full text-left px-5 py-4 rounded-2xl bg-[#F5F6F8] hover:bg-[#ECEEF2] grid sm:grid-cols-[8rem_1fr] gap-1 sm:gap-4 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2F6BFF]"
                   >
                     <span className="text-sm text-zinc-500 leading-6">{item.label}</span>
                     <span className={`text-base leading-6 whitespace-pre-wrap [overflow-wrap:anywhere] ${isAnswered(answers[item.id]) ? 'text-zinc-900' : 'text-zinc-400'}`}>
@@ -360,11 +390,14 @@ export function NamingSurveyForm({ token }: { token: string }) {
             </p>
           </div>
         ) : (
-          <div>
+          <div className="survey-rise">
+            <NameTagBuddy className="w-40 h-40 -ml-3 mt-4 sm:mt-0 mb-5" />
             <h1 ref={headingRef} tabIndex={-1} className={heading}>
               {survey.clientName}님,
               <br />
-              이름을 짓기 전에 몇 가지 여쭤볼게요
+              이름을 짓기 전에
+              <br />
+              몇 가지 여쭤볼게요
             </h1>
             <p className="mt-5 text-base text-zinc-600 leading-relaxed">
               질문은 {TOTAL}개예요. 업종에 맞는 예시 답변을 보면서 편하게 적어 주세요.
@@ -376,23 +409,8 @@ export function NamingSurveyForm({ token }: { token: string }) {
       </main>
 
       {!done && (
-        <div className="sticky bottom-0 bg-white border-t border-zinc-100 pb-[env(safe-area-inset-bottom)]">
-          <div className="max-w-2xl mx-auto px-6 py-4 flex items-center justify-between">
-            {step > 0 ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setEditing(false);
-                  go(editing ? REVIEW : step - 1);
-                }}
-                className="inline-flex items-center gap-1.5 py-3 pr-4 text-sm font-medium text-zinc-500 hover:text-zinc-900"
-              >
-                <ArrowLeft aria-hidden className="w-4 h-4" />
-                이전
-              </button>
-            ) : (
-              <span />
-            )}
+        <div className="sticky bottom-0 bg-gradient-to-t from-white from-80% to-transparent pb-[env(safe-area-inset-bottom)]">
+          <div className="max-w-xl mx-auto px-5 pt-6 pb-5">
             {step === REVIEW ? (
               <button type="button" onClick={submit} disabled={sending} className={primaryBtn}>
                 {sending ? '보내고 있어요' : '답변 보내기'}
