@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import type { NamingSurvey, StudioProfile, SurveyAnswer, SurveyAnswers } from '@/types';
+import { NamingGuideView } from '@/components/surveys/naming-guide-view';
 import {
   MAX_TEXT_LENGTH,
   QUESTION_COUNT,
@@ -176,21 +177,25 @@ export function NamingSurveyForm({ token }: { token: string }) {
 
       <main className="flex-1 max-w-2xl w-full mx-auto px-6 pt-12 sm:pt-20 pb-10 [word-break:keep-all] [text-wrap:pretty]">
         {done ? (
-          <div className="space-y-4">
+          <div>
             <h1 ref={headingRef} tabIndex={-1} className={heading}>답변을 잘 받았어요</h1>
-            <p className="text-base text-zinc-600 leading-relaxed">
-              {survey.clientName}님의 이야기로 어울리는 이름을 찾아볼게요.
+            <p className="mt-4 mb-12 text-base text-zinc-600 leading-relaxed">
+              {survey.clientName}님이 고른 답변을 모아 예측해 봤어요. 디자이너가 답변을 자세히 읽고 이름을 제안하니, 실제와는 조금 다를 수 있어요.
             </p>
-            <button
-              type="button"
-              onClick={() => {
-                setDone(false);
-                go(REVIEW);
-              }}
-              className="text-sm text-zinc-500 hover:text-zinc-900 underline underline-offset-4 py-2"
-            >
-              답변 다시 보기
-            </button>
+            <NamingGuideView answers={answers} />
+            <div className="mt-12 pt-6 border-t border-zinc-200 text-base text-zinc-600 leading-relaxed">
+              <p>생각했던 방향과 다르다면 답변을 고쳐서 다시 보내 주세요.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setDone(false);
+                  go(REVIEW);
+                }}
+                className="mt-1 py-2 text-sm text-zinc-500 hover:text-zinc-900 underline underline-offset-4"
+              >
+                내 답변 보기
+              </button>
+            </div>
           </div>
         ) : q ? (
           <fieldset key={q.id}>

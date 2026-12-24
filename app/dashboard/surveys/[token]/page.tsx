@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowLeft, Copy } from 'lucide-react';
 import { toast } from 'sonner';
 import { Navbar } from '@/components/shared/navbar';
+import { NamingGuideView } from '@/components/surveys/naming-guide-view';
 import type { NamingSurvey } from '@/types';
 import { answerText, answersToText, questionsFor } from '@/lib/survey/naming-questions';
 import { formatDateTimeKR } from '@/lib/utils/format';
@@ -67,6 +68,17 @@ export default function SurveyAnswersPage({ params }: { params: { token: string 
                 </button>
               )}
             </div>
+
+            {survey.answers && (
+              <details className="mt-6 bg-zinc-50">
+                <summary className="px-4 py-3 text-sm font-semibold text-zinc-700 cursor-pointer hover:text-zinc-900">
+                  고객이 본 예측과 이름 방향
+                </summary>
+                <div className="bg-white border border-zinc-100 p-5 sm:p-6">
+                  <NamingGuideView answers={survey.answers} />
+                </div>
+              </details>
+            )}
 
             {survey.answers && (
               <dl className="mt-6 border-t border-zinc-200">
