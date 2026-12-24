@@ -6,6 +6,7 @@ import { Concept, DesignItem } from '@/types';
 import { UploadCloud, Image as ImageIcon, Sparkles, Loader2, Tag, Link as LinkIcon } from 'lucide-react';
 import { generateBrandMockupSvg } from '@/lib/utils/svg-generator';
 import { compressAndUpload } from '@/lib/utils/image-upload';
+import { originalImage } from '@/lib/utils/rounds';
 import { toast } from 'sonner';
 import { isFileDrag, imageFilesFrom, leftElement } from '@/lib/utils/file-drop';
 
@@ -50,7 +51,7 @@ export function ConceptFormModal({
   const [usageRecommendation, setUsageRecommendation] = useState(
     initialData?.usageRecommendation || ''
   );
-  const [thumbnailUrl, setThumbnailUrl] = useState(initialData?.thumbnailUrl || '');
+  const [thumbnailUrl, setThumbnailUrl] = useState(initialData ? originalImage(initialData) : '');
   const [isPublic, setIsPublic] = useState(initialData?.isPublic ?? true);
   const [linkEnabled, setLinkEnabled] = useState(initialData?.linkEnabled ?? false);
   const [linkTitle, setLinkTitle] = useState(initialData?.linkTitle || '');
@@ -69,7 +70,7 @@ export function ConceptFormModal({
       setDesignConcept(initialData.designConcept || '');
       setColorFontDescription(initialData.colorFontDescription || '');
       setUsageRecommendation(initialData.usageRecommendation || '');
-      setThumbnailUrl(initialData.thumbnailUrl);
+      setThumbnailUrl(originalImage(initialData));
       setIsPublic(initialData.isPublic);
       setLinkEnabled(initialData.linkEnabled ?? false);
       setLinkTitle(initialData.linkTitle || '');
