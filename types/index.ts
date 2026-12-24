@@ -324,3 +324,28 @@ export interface NamingSurvey {
   createdAt: string;
   submittedAt?: string;
 }
+
+/** AI가 답변을 보고 지은 이름 하나 */
+export interface SuggestedName {
+  /** 뒤에 붙는 말을 뺀 이름. 다른 고객과 겹치는지 볼 때 쓴다 */
+  core: string;
+  /** 간판에 쓰일 모양 그대로의 이름 */
+  name: string;
+  meaning: string;
+  reason: string;
+}
+
+/** 설문 하나에 딸린 AI 추천 이름. 고객이 답변을 다시 보내도 서로 덮어쓰지 않도록 설문과 따로 저장한다 */
+export interface SurveyNames {
+  token: string;
+  ownerId: string;
+  /** making: 짓는 중, ready: 완성, failed: 다시 시도 가능, off: AI 연결이나 결제가 안 됨 */
+  status: 'making' | 'ready' | 'failed' | 'off';
+  names: SuggestedName[];
+  /** 어떤 답변으로 지었는지 알아보는 값 */
+  answersHash: string;
+  /** AI를 부른 시각들. 횟수 제한에 쓴다 */
+  calls: string[];
+  /** 지금까지 이 고객에게 제안한 이름 전부 */
+  proposed: string[];
+}

@@ -6,12 +6,14 @@ import { ArrowLeft, Copy } from 'lucide-react';
 import { toast } from 'sonner';
 import { Navbar } from '@/components/shared/navbar';
 import { NamingGuideView } from '@/components/surveys/naming-guide-view';
-import type { NamingSurvey } from '@/types';
+import { SuggestedNamesView } from '@/components/surveys/suggested-names';
+import type { NamingSurvey, SurveyNames } from '@/types';
 import { answerText, answersToText, questionsFor } from '@/lib/survey/naming-questions';
 import { formatDateTimeKR } from '@/lib/utils/format';
 
 export default function SurveyAnswersPage({ params }: { params: { token: string } }) {
   const [survey, setSurvey] = useState<NamingSurvey | null>(null);
+  const [names, setNames] = useState<SurveyNames | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -20,6 +22,7 @@ export default function SurveyAnswersPage({ params }: { params: { token: string 
         const data = await res.json();
         if (!res.ok) throw new Error(data.error);
         setSurvey(data.survey);
+        setNames(data.names);
       })
       .catch((e) => setError(e?.message || '설문지를 불러오지 못했습니다.'));
   }, [params.token]);
@@ -69,13 +72,22 @@ export default function SurveyAnswersPage({ params }: { params: { token: string 
               )}
             </div>
 
+            {names?.status === 'off' && (
+              <p className="mt-6 px-4 py-3 bg-zinc-50 text-sm text-zinc-600 leading-relaxed [word-break:keep-all]">
+                AI 추천 이름을 짓지 못했습니다. Vercel의 AI Gateway 크레딧을 확인해 주세요. 고객 화면에는 이름 부분만 보이지 않습니다.
+              </p>
+            )}
+
             {survey.answers && (
               <details className="mt-6 bg-zinc-50">
                 <summary className="px-4 py-3 text-sm font-semibold text-zinc-700 cursor-pointer hover:text-zinc-900">
                   고객이 본 예측과 이름 방향
                 </summary>
                 <div className="bg-white border border-zinc-100 p-5 sm:p-6">
-                  <NamingGuideView answers={survey.answers} />
+                  <NamingGuideView
+                    answers={survey.answers}
+                    names={names?.names.length ? <SuggestedNamesView names={names.names} /> : undefined}
+                  />
                 </div>
               </details>
             )}

@@ -1,7 +1,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { Project, Company, StudioProfile, NamingSurvey } from '@/types';
+import { Project, Company, StudioProfile, NamingSurvey, SurveyNames } from '@/types';
 import { externalizeDataUrls } from '@/lib/server/uploads';
 
 export interface ServerUserAccount {
@@ -483,8 +483,30 @@ export async function saveServerSurvey(survey: NamingSurvey): Promise<void> {
   await atomicWriteJson(surveyKey(survey.token), survey);
 }
 
+const surveyNamesKey = (token: string) => `survey-names/${token}.json`;
+
+export async function getServerSurveyNames(token: string): Promise<SurveyNames | null> {
+  if (!SURVEY_TOKEN_RE.test(token)) return null;
+  return readJsonFile<SurveyNames | null>(surveyNamesKey(token), null);
+}
+
+export async function getAllServerSurveyNames(): Promise<SurveyNames[]> {
+  if (getDb()) return dbListByPrefix<SurveyNames>('survey-names/');
+  const files = await fs.readdir(path.join(WRITABLE_DATA_DIR, 'survey-names')).catch(() => [] as string[]);
+  const all = await Promise.all(files.filter((f) => f.endsWith('.json')).map((f) => getServerSurveyNames(f.slice(0, -5))));
+  return all.filter((n): n is SurveyNames => !!n);
+}
+
+export async function saveServerSurveyNames(names: SurveyNames): Promise<void> {
+  await initServerStorage();
+  await atomicWriteJson(surveyNamesKey(names.token), names);
+}
+
 export async function deleteServerSurvey(token: string): Promise<void> {
   if (!SURVEY_TOKEN_RE.test(token)) return;
+  // 이미 제안한 이름은 다음 고객에게 다시 나오지 않도록 이름만 남긴다
+  const names = await getServerSurveyNames(token);
+  if (names) await saveServerSurveyNames({ ...names, names: [], answersHash: '' });
   const db = getDb();
   if (db) {
     const { error } = await db.from(DOC_TABLE).delete().eq('key', surveyKey(token));

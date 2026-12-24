@@ -26,8 +26,8 @@ function Predictions({ heading, items }: { heading: string; items: { text: strin
   );
 }
 
-/** 고객이 설문 뒤에 보는 이름 방향 안내. 대시보드에서도 같은 내용을 보여준다 */
-export function NamingGuideView({ answers }: { answers: SurveyAnswers }) {
+/** 고객이 설문 뒤에 보는 예측과 이름 방향 안내. names 자리에 AI 추천 이름이 들어간다. 대시보드에서도 같은 내용을 보여준다 */
+export function NamingGuideView({ answers, names }: { answers: SurveyAnswers; names?: React.ReactNode }) {
   const { direction, examples, notes } = buildNamingGuide(answers);
   const { pursuits, guests } = buildNamingInsight(answers);
 
@@ -35,6 +35,7 @@ export function NamingGuideView({ answers }: { answers: SurveyAnswers }) {
     <div className="space-y-12 [word-break:keep-all] [text-wrap:pretty]">
       <Predictions heading="이런 브랜드를 바라시는 것 같아요" items={pursuits} />
       <Predictions heading="이런 분들이 찾아올 것 같아요" items={guests} />
+      {names}
 
       <section>
         <h2 className={title}>이런 방향으로 지어요</h2>

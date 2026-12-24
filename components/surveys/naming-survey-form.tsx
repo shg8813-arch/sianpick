@@ -5,6 +5,7 @@ import { ArrowLeft, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import type { NamingSurvey, StudioProfile, SurveyAnswer, SurveyAnswers } from '@/types';
 import { NamingGuideView } from '@/components/surveys/naming-guide-view';
+import { ClientSuggestedNames } from '@/components/surveys/suggested-names';
 import {
   MAX_TEXT_LENGTH,
   QUESTION_COUNT,
@@ -182,7 +183,7 @@ export function NamingSurveyForm({ token }: { token: string }) {
             <p className="mt-4 mb-12 text-base text-zinc-600 leading-relaxed">
               {survey.clientName}님이 고른 답변을 모아 예측해 봤어요. 디자이너가 답변을 자세히 읽고 이름을 제안하니, 실제와는 조금 다를 수 있어요.
             </p>
-            <NamingGuideView answers={answers} />
+            <NamingGuideView answers={answers} names={<ClientSuggestedNames token={token} />} />
             <div className="mt-12 pt-6 border-t border-zinc-200 text-base text-zinc-600 leading-relaxed">
               <p>생각했던 방향과 다르다면 답변을 고쳐서 다시 보내 주세요.</p>
               <button
@@ -354,6 +355,9 @@ export function NamingSurveyForm({ token }: { token: string }) {
                 </li>
               ))}
             </ul>
+            <p className="mt-5 text-sm text-zinc-500 leading-relaxed">
+              보내면 답변을 바탕으로 AI가 이름을 추천해요. 성함은 AI에 전달하지 않아요.
+            </p>
           </div>
         ) : (
           <div>
